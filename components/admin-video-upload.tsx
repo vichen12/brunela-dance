@@ -18,7 +18,6 @@ import { SelectorDePlanes } from "@/components/selector-de-planes";
 import { BloqueSoloParaVos } from "@/components/bloque-solo-para-vos";
 import { SubirPortadaClase } from "@/components/subir-portada-clase";
 import {
-  CATEGORIAS,
   ESTADOS,
   MATERIALES,
   type Opcion,
@@ -150,7 +149,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-export function AdminVideoUpload({ programas = [], materiales }: { programas?: PlanParaElegir[]; materiales?: Opcion[] }) {
+export function AdminVideoUpload({ programas = [], materiales, categorias }: { programas?: PlanParaElegir[]; materiales?: Opcion[]; categorias: Opcion[] }) {
   const router = useRouter();
   const abortRef = useRef<AbortController | null>(null);
   const videoIdRef = useRef<string | null>(null);
@@ -222,7 +221,7 @@ export function AdminVideoUpload({ programas = [], materiales }: { programas?: P
           (el): el is HTMLInputElement =>
             "willValidate" in el && (el as HTMLInputElement).willValidate && !(el as HTMLInputElement).validity.valid
         );
-        const nombres = [...new Set(invalidos.map((el) => NOMBRE_DEL_CAMPO[el.name] ?? "Materiales"))];
+        const nombres = [...new Set(invalidos.map((el) => NOMBRE_DEL_CAMPO[el.name || (el.dataset.campo ?? "")] ?? "Materiales"))];
         setPhase("error");
         setMessage(`Falta completar: ${nombres.join(", ")}.`);
         const primero = invalidos[0];
@@ -387,7 +386,7 @@ export function AdminVideoUpload({ programas = [], materiales }: { programas?: P
             // La interfaz habla en minutos; la base guarda segundos.
             durationSeconds: Number(fd.get("durationMinutes") ?? 0) * 60,
             contentType: fd.get("contentType"),
-            categorySlug: fd.get("categorySlug"),
+            categorySlugs: fd.getAll("categorySlugs"),
             nivel: fd.get("nivel"),
             equipment: fd.getAll("equipment"),
             // "" cuando no se eligio ningun plan de trabajo: la clase se sube
@@ -487,16 +486,6 @@ export function AdminVideoUpload({ programas = [], materiales }: { programas?: P
             opciones={TIPOS_DE_CONTENIDO.map((t) => ({ value: t.slug, label: t.label }))}
           />
         </Field>
-        <Field label="Categoría / Colección">
-          <Desplegable
-            style={inp}
-            defaultValue={CATEGORIAS[0].slug}
-            name="categorySlug"
-            required
-            disabled={busy}
-            opciones={CATEGORIAS.map((c) => ({ value: c.slug, label: c.label }))}
-          />
-        </Field>
         <Field label="Nivel">
           <Desplegable
             style={inp}
@@ -509,6 +498,19 @@ export function AdminVideoUpload({ programas = [], materiales }: { programas?: P
         <Field label="Duración (minutos)">
           <input style={inp} defaultValue={15} min={1} name="durationMinutes" required type="number" disabled={busy} />
         </Field>
+      </div>
+
+      {/* Categorias: una o varias. Fuera de <Field>: adentro hay botones, y un
+          label les reenvia el clic. */}
+      <div style={{ marginTop: 14 }}>
+        <span style={{ ...lbl, display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>Categorías (podés elegir varias) <a href="/admin/categories" target="_blank" rel="noopener" style={{ fontSize: 12, fontWeight: 800, color: "var(--pink-deep)" }}>Editar la lista</a></span>
+        <SelectorMultiple
+          name="categorySlugs"
+          opciones={categorias}
+          disabled={busy}
+          requerido
+          mensajeRequerido="Elegí al menos una categoría."
+        />
       </div>
 
       {/* 9 — materiales */}
@@ -740,14 +742,14 @@ export function AdminVideoUpload({ programas = [], materiales }: { programas?: P
 }
 
 /**
- * Como se llama cada obligatorio en el mensaje "Falta completar". El selector
- * de Materiales no tiene `name` (sus valores van en hidden aparte), por eso es
- * el que cae al default en onSubmit.
+ * Como se llama cada obligatorio en el mensaje "Falta completar". Los
+ * selectores de fichas no tienen `name` (sus valores van en hidden aparte) y se
+ * reconocen por data-campo; Materiales es el default en onSubmit.
  */
 const NOMBRE_DEL_CAMPO: Record<string, string> = {
   titleEs: "Título en español",
   descriptionEs: "Descripción en español",
-  categorySlug: "Categoría",
+  categorySlugs: "Categorías",
   durationMinutes: "Duración",
   slug: "Dirección de la clase",
   programDayNumber: "Día del plan",

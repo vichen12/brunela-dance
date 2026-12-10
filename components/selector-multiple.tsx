@@ -229,6 +229,7 @@ export function SelectorMultiple({
       {requerido && (
         <input
           tabIndex={-1}
+          data-campo={name}
           required={elegidos.length === 0}
           value={elegidos.join(",")}
           onChange={() => {}}

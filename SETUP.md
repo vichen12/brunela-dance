@@ -116,6 +116,9 @@ no es el que devuelve `ls`:
                                                42 + 'aviso_admin'). No redefine nada
 47. 20261123_bucket_subtitulos.sql        <-- en cualquier momento; crea el bucket class-subtitles
                                                (en produccion ya existia, creado a mano). No redefine nada
+48. 20261210_sesiones_privadas_recurrentes.sql <-- DESPUES de la 35 y la 46 (vuelve a cambiar el CHECK
+                                               de tipo de correos_enviados: lista de la 46 +
+                                               'recordatorio_privada'). Tabla nueva con RLS
 ```
 
 > **La 40 (volver al estudio) se puede correr sola, despues de la 38.** Sin

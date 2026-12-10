@@ -170,7 +170,7 @@ describe("la base y el panel", () => {
     const src = leer("src/features/admin/sesiones-privadas-actions.ts");
     const encontradas = [...src.matchAll(/export async function (\w+)\([^)]*\)[^{]*\{\s*\n\s*(.+)/g)];
     // Control: si el patron no las encuentra a todas, la prueba no esta probando nada.
-    expect(encontradas.map((m) => m[1]).sort()).toEqual(["agendarSesionPrivadaAction", "cancelarSesionPrivadaAction", "editarSesionPrivadaAction", "guardarPlanesPrivadasAction"]);
+    expect(encontradas.map((m) => m[1]).sort()).toEqual(["agendarSesionPrivadaAction", "cancelarSesionPrivadaAction", "editarSesionPrivadaAction", "enlaceDeSeriePrivadaAction", "frenarSeriePrivadaAction", "guardarPlanesPrivadasAction"]);
     for (const m of encontradas) {
       expect(m[2], `${m[1]} no empieza por requireAdmin()`).toMatch(/requireAdmin\(\)/);
     }

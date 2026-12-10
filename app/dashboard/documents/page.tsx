@@ -1,4 +1,4 @@
-import { CATEGORIA_LABEL } from "@/src/features/studio/catalogo-clases";
+import { leerCategorias } from "@/src/lib/categorias";
 import Link from "next/link";
 import { requireUser } from "@/src/features/auth/guards";
 import { getCurrentProfile } from "@/src/features/auth/profile";
@@ -47,6 +47,7 @@ export default async function DocumentsPage({ searchParams }: {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { user } = await requireUser();
+  const { etiquetas: CATEGORIA_LABEL } = await leerCategorias();
   const supabase = await createSupabaseServerClient();
   const perfil = await getCurrentProfile(user.id);
   const tier = (perfil?.membership_tier ?? "none") as MembershipTier;

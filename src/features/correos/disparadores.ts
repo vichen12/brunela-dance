@@ -1,10 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getAppUrl } from "@/src/lib/env";
 import {
-  accesoGratisPorVencer, accesoGratisTerminado, avisoAdminNuevaAlta, bienvenidaAlumna, invitacionAClaseEnVivo, recordatorioClaseEnVivo,
+  accesoGratisPorVencer, accesoGratisTerminado, avisoAdminNuevaAlta, bienvenidaAlumna, invitacionAClaseEnVivo, recordatorioClaseEnVivo, recordatorioSesionPrivada,
 } from "@/src/lib/email/mensajes";
 import { resolveI18nText, type I18nRecord } from "@/src/features/studio/helpers";
 import { conSuscripcionQueDaAcceso } from "@/src/features/studio/acceso-gratis";
+import { esFaltaDeTabla } from "@/src/features/studio/sesiones-privadas-reglas";
 import { PLAN_LABEL, esFaltaDeMigracion } from "@/src/features/studio/acceso-gratis-reglas";
 import { enviarCorreo } from "@/src/lib/email/enviar";
 import { clavesYaEnviadas, enviarUnaVez, type PedidoDeCorreo, type ResultadoUnaVez } from "./enviar-una-vez";
@@ -211,6 +212,7 @@ async function correosIndividualesDelCron(db: SupabaseClient, ahora: number): Pr
     const appUrl = base();
     const candidatos: Candidato[] = [
       ...(await candidatosRecordatorio(db, appUrl, ahora)),
+      ...(await candidatosPrivadas(db, appUrl, ahora)),
       ...(await candidatosAccesoGratis(db, appUrl, ahora)),
     ];
     if (candidatos.length === 0) return resumen;
@@ -294,6 +296,43 @@ async function candidatosRecordatorio(db: SupabaseClient, appUrl: string, ahora:
     });
   }
   return out;
+}
+
+/** Sesiones privadas agendadas para HOY (Madrid): semanales o sueltas. */
+async function candidatosPrivadas(db: SupabaseClient, appUrl: string, ahora: number): Promise<Candidato[]> {
+  const { desde, hasta } = rangoDeHoyEnMadrid(ahora);
+  const { data, error } = await db
+    .from("sesiones_privadas")
+    .select("id, alumna_id, starts_at, enlace")
+    .eq("estado", "agendada")
+    .gte("starts_at", desde)
+    .lt("starts_at", hasta)
+    .returns<{ id: string; alumna_id: string; starts_at: string; enlace: string | null }[]>();
+  if (error) {
+    // No frena a los demas correos del dia.
+    if (!esFaltaDeTabla(error)) console.error("[correo] sesiones privadas de hoy:", error.message);
+    return [];
+  }
+  const deHoy = (data ?? []).filter((s) => tocaRecordatorio(s.starts_at, ahora));
+  if (deHoy.length === 0) return [];
+  const perfiles = await perfilesPorId(db, [...new Set(deHoy.map((s) => s.alumna_id))]);
+  return deHoy.flatMap((s): Candidato[] => {
+    const p = perfiles.get(s.alumna_id);
+    if (!p?.email || tipoDesactivado(p.correos_desactivados, "recordatorio_vivo")) return [];
+    return [{
+      grupo: "recordatorios",
+      clave: claves.recordatorioPrivada(s.id, s.starts_at),
+      tipo: "recordatorio_privada",
+      alumnaId: p.id,
+      para: p.email,
+      correo: recordatorioSesionPrivada({
+        nombre: p.full_name,
+        ...fechaYHoraDeClase(s.starts_at),
+        conEnlace: !!s.enlace,
+        url: `${appUrl}/dashboard/sesiones-privadas`,
+      }),
+    }];
+  });
 }
 
 /** 2 y 3. Acceso gratis por vencer (1 a 3 dias) y recien terminado (hasta 7 dias). */
@@ -381,10 +420,11 @@ async function conPackComprado(db: SupabaseClient, ids: string[]): Promise<Set<s
 // ─── 6. Aviso a Brunela: alumna nueva (plan, prueba o pack) ─────────────────
 
 /**
- * A donde le llegan los avisos a Brunela. Pedido del 2026-10-12: su Gmail, que
- * es el que mira. Se puede cambiar sin tocar codigo con AVISOS_ADMIN_CORREO.
+ * A donde le llegan los avisos a Brunela. Pedido del 2026-12-09: al correo de
+ * la pagina, porque en su Gmail se le pierden. Se puede cambiar sin tocar
+ * codigo con AVISOS_ADMIN_CORREO.
  */
-const AVISOS_ADMIN = (process.env.AVISOS_ADMIN_CORREO?.trim() || "brunela.dance@gmail.com");
+const AVISOS_ADMIN = (process.env.AVISOS_ADMIN_CORREO?.trim() || "info@bruneladance.com");
 
 const INTERVALO: Record<string, string> = { month: "mensual", year: "anual" };
 

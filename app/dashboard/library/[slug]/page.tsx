@@ -8,11 +8,11 @@ import {
   type MembershipTier,
 } from "@/src/features/studio/helpers";
 import {
-  CATEGORIA_LABEL,
   TIPO_LABEL,
   materialesEnTexto,
   nivelEnTexto,
 } from "@/src/features/studio/catalogo-clases";
+import { categoriasEnTexto, leerCategorias } from "@/src/lib/categorias";
 import { requireUser } from "@/src/features/auth/guards";
 import { createSupabaseServerClient } from "@/src/lib/supabase/server";
 import { getCurrentProfile } from "@/src/features/auth/profile";
@@ -168,11 +168,10 @@ export default async function VideoDetailPage({ params, searchParams }: { params
    * por su categoria: es lo primero que cambia la expectativa de cuanto dura y
    * que pide, y es la distincion que la alumna busca de un vistazo.
    */
-  const categoriaCruda = video.category_slugs[0];
   const categoriaTexto = (
     video.content_type === "mini_training"
       ? TIPO_LABEL.mini_training
-      : CATEGORIA_LABEL[categoriaCruda] ?? categoriaCruda ?? "Clase"
+      : categoriasEnTexto(video.category_slugs, (await leerCategorias()).etiquetas) || "Clase"
   );
   const totalMin = Math.floor(video.duration_seconds / 60);
   const elapsedSec = progress?.max_position_seconds ?? 0;

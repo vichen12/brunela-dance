@@ -8,7 +8,7 @@ import { createSupabaseServerClient } from "@/src/lib/supabase/server";
 import { getCurrentProfile } from "@/src/features/auth/profile";
 import { getProgresoDelUsuario, ultimaVista } from "@/src/features/studio/progress";
 import { membershipTierLabel, resolveI18nText } from "@/src/features/studio/helpers";
-import { CATEGORIA_LABEL } from "@/src/features/studio/catalogo-clases";
+import { leerCategorias } from "@/src/lib/categorias";
 import { ClaseInminente } from "@/components/clase-inminente";
 import { esInminente, getMisClasesCercanas } from "@/src/features/studio/notificaciones";
 import { getAccesoGratis } from "@/src/features/studio/acceso-gratis";
@@ -92,15 +92,11 @@ const TIER_ORDER: Record<MembershipTier, number> = {
 /**
  * Etiqueta legible de cada categoria, para no mostrar el slug crudo.
  *
- * Sale de la MISMA lista que el desplegable de /admin/videos: cuando estaba
- * escrita aca aparte, agregar una categoria en el panel dejaba la tarjeta del
- * dashboard mostrando "pies-y-tobillos" en minuscula y con guiones.
- *
- * Los slugs viejos siguen mapeados a mano: la migracion 20260921 los desactiva,
+ * Los nombres salen de la base (leerCategorias), que es donde Brunela los edita.
+ * Estos son solo los slugs viejos, que siguen mapeados a mano: la migracion 20260921 los desactiva,
  * pero una clase que todavia los tenga no tiene por que verse rota.
  */
-const CAT_LABEL: Record<string, string> = {
-  ...CATEGORIA_LABEL,
+const CAT_VIEJAS: Record<string, string> = {
   pilates: "Pilates",
   reformer: "Pilates",
   mat: "Pilates",
@@ -197,6 +193,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
   const rangoDelPlan = TIER_ORDER[tier];
   const anunciosDeSuPlan = ["all", ...(["corps_de_ballet", "solista", "principal"] as const).filter((t) => TIER_ORDER[t] <= rangoDelPlan)];
 
+  const CAT_LABEL: Record<string, string> = { ...(await leerCategorias()).etiquetas, ...CAT_VIEJAS };
   const now = new Date().toISOString();
 
   let consultaAnuncios = supabase.from("studio_announcements").select("id, title, content, tier_target, published_at");

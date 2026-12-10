@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { ArrowRight, CalendarPlus, ChevronDown, Lock } from "lucide-react";
+import { ArrowRight, CalendarPlus, ChevronDown, Lock, Repeat } from "lucide-react";
 import { AdminAviso, AdminBoton, AdminCabecera, AdminNueva } from "@/components/admin-ui";
 import { AdminBuscador } from "@/components/admin-buscador";
 import { Paginacion } from "@/components/paginacion";
-import { CupoMes, FormAgendarPrivada, ListaPrivadasAdmin } from "@/components/sesiones-privadas-admin";
+import { CupoMes, FormAgendarPrivada, ListaPrivadasAdmin, ListaSeriesPrivadas } from "@/components/sesiones-privadas-admin";
 import { requireAdmin } from "@/src/features/auth/guards";
 import { createSupabaseServerClient } from "@/src/lib/supabase/server";
+import { leerSeries } from "@/src/features/admin/series-privadas";
 import { SelectorMultiple } from "@/components/selector-multiple";
 import { BotonEnviar } from "@/components/boton-enviar";
 import { PLANES } from "@/src/features/studio/catalogo-clases";
@@ -88,7 +89,9 @@ export default async function AdminSesionesPrivadasPage({ searchParams }: { sear
   const mes = claveMes(ahora);
 
   // Nombres para la lista de proximas (pueden no ser de Principal).
-  const idsProximas = [...new Set(proximas.map((s) => s.alumna_id))];
+  // Las que se repiten todas las semanas (vacio si falta la migracion 20261210).
+  const series = (disponible ? await leerSeries(supabase) : null) ?? [];
+  const idsProximas = [...new Set([...proximas, ...series].map((s) => s.alumna_id))];
   const { data: nombresData } = idsProximas.length
     ? await supabase.from("profiles").select("id, full_name, email").in("id", idsProximas)
     : { data: [] };
@@ -123,6 +126,13 @@ export default async function AdminSesionesPrivadasPage({ searchParams }: { sear
             <FormAgendarPrivada alumnas={opcionesAlumnas} volverA={volverA} fecha={fecha || undefined} />
           )}
         </AdminNueva>
+      )}
+
+      {series.length > 0 && (
+        <section className="spp-bloque" aria-labelledby="spp-series">
+          <h2 id="spp-series" className="spp-h2"><span className="spp-h2-ico" aria-hidden="true"><Repeat size={15} strokeWidth={2.4} /></span>Todas las semanas</h2>
+          <ListaSeriesPrivadas series={series} volverA={volverA} nombreDe={nombreDe} />
+        </section>
       )}
 
       {disponible && (

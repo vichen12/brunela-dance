@@ -138,6 +138,18 @@ export function InvitarAVolver({
                     </span>
                   )}
                 </label>
+                {!a.motivo && (
+                  <BotonEnviar
+                    className="iav-una"
+                    name="solo"
+                    value={a.id}
+                    pendingLabel="Mandando…"
+                    disabled={!disponible}
+                    confirmar={`¿Mandarle el mail para que vuelva solo a ${a.nombre}?`}
+                  >
+                    <Heart size={13} strokeWidth={0} fill="currentColor" aria-hidden="true" /> Invitar
+                  </BotonEnviar>
+                )}
               </li>
             ))}
           </ul>
@@ -185,7 +197,10 @@ const CSS = `
 .iav input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--pink); flex-shrink: 0; cursor: pointer; }
 .iav input[type="checkbox"]:disabled { cursor: not-allowed; }
 .iav-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 360px; overflow-y: auto; }
-.iav-fila label { display: flex; align-items: center; gap: 12px; padding: 9px 14px; border-radius: 14px; border: 1px solid var(--linea); background: #fff; cursor: pointer; transition: border-color .2s, background .2s; }
+.iav-fila { display: flex; align-items: center; gap: 8px; }
+.iav-una { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; height: 44px; padding: 0 18px; border-radius: 99px; border: 1.5px solid var(--pink-line); background: var(--rubor); color: var(--pink-deep); font: inherit; font-size: 13.5px; font-weight: 800; }
+.iav-una:hover:not(:disabled) { background: var(--pink); border-color: var(--pink); color: #fff; }
+.iav-fila label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 9px 14px; border-radius: 14px; border: 1px solid var(--linea); background: #fff; cursor: pointer; transition: border-color .2s, background .2s; }
 .iav-fila label:hover { border-color: var(--pink-line); background: #FFFBF9; }
 .iav-fila.es-apagada label { cursor: not-allowed; background: var(--crema); }
 .iav-fila.es-apagada .iav-nombre { color: var(--muted); }

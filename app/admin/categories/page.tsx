@@ -110,20 +110,15 @@ export default async function AdminCategoriesPage({ searchParams }: { searchPara
       <AdminCabecera
         eyebrow="Gestión de contenido"
         titulo="Categorías"
-        lede="Ordenan los canales de la comunidad: cada categoría puede tener su sala de chat, y decidís qué plan entra."
+        lede="Las categorías de tus clases. La que crees acá aparece sola al subir una clase y en los filtros de la biblioteca."
         acciones={<AdminBoton href="/admin/categories?nueva=1#nueva" lleno><Plus size={16} strokeWidth={2.2} aria-hidden="true" /> Nueva categoría</AdminBoton>}
       />
 
-      {/* ⚠️ Lo que esta pantalla NO hace, dicho donde se ve.
-          Las categorias del formulario de clases son una lista fija en el
-          codigo (src/features/studio/catalogo-clases.ts). Crear una aca no la
-          agrega ahi: sin este aviso, se crea una esperando verla al subir una
-          clase, no aparece, y se vuelve a crear. */}
       <div className="cat-nota">
         <span className="cat-nota-ico" aria-hidden="true"><Info size={18} strokeWidth={2.2} /></span>
         <p>
-          <strong>Las categorías de las clases son fijas</strong> (Ballet, Técnica, Giros y las demás que aparecen al subir una clase).
-          Lo que cambies acá afecta a los canales de la comunidad, no a esa lista. Si necesitás una categoría nueva para clases, pedísela a Vincenzo.
+          <strong>Cada clase puede tener varias categorías.</strong> Se eligen al subirla o al editarla, y en la biblioteca aparece en todas.
+          «Quién la ve» es solo para los canales de la comunidad: quién ve una clase se decide en la clase.
         </p>
       </div>
 

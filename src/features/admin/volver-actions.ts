@@ -40,7 +40,9 @@ export async function mandarVolverAlEstudioAction(fd: FormData) {
   const volverA = destino(fd.get("volverA"));
   const ancla = volverA.startsWith("/admin/users/") ? "#volver" : "";
 
-  const ids = [...new Set(fd.getAll("alumna").map(String))].filter((id) => UUID.safeParse(id).success);
+  // «Invitar» de una fila: solo a ella, aunque haya otras marcadas.
+  const solo = fd.get("solo");
+  const ids = [...new Set((solo ? [solo] : fd.getAll("alumna")).map(String))].filter((id) => UUID.safeParse(id).success);
   if (ids.length === 0) redirect(con(volverA, "error", "Elegí al menos una alumna.", ancla) as never);
   if (ids.length > MAXIMO_POR_ENVIO) redirect(con(volverA, "error", `Son muchas de una vez: elegí hasta ${MAXIMO_POR_ENVIO}.`, ancla) as never);
 

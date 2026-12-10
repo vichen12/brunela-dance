@@ -1,4 +1,3 @@
-import { Desplegable } from "@/components/desplegable";
 import Link from "next/link";
 import { Paginacion } from "@/components/paginacion";
 import { ArrowRight, Check, ChevronDown, Gift, Heart, MailCheck, Pencil, Send, Shield, UserPlus } from "lucide-react";
@@ -9,7 +8,7 @@ import { esFaltaDeMigracion } from "@/src/features/studio/acceso-gratis-reglas";
 import { AdminBuscador } from "@/components/admin-buscador";
 import { BuscadorDeClases } from "@/components/buscador-de-clases";
 import type { ClaseParaBuscar } from "@/src/features/admin/buscar-clases";
-import { updateProfileAdminAction } from "@/src/features/admin/actions";
+import { EditarAccesos } from "@/components/editar-accesos";
 import { BotonEnviar } from "@/components/boton-enviar";
 import { requireAdmin } from "@/src/features/auth/guards";
 import { createSupabaseServerClient } from "@/src/lib/supabase/server";
@@ -218,7 +217,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams?: 
   const volverDe = new Map((invitar?.alumnas ?? []).map((a) => [a.id, a]));
   const elegiblesVolver = (invitar?.alumnas ?? []).filter((a) => !a.motivo);
   const volverA = plan ? `/admin/users?plan=${plan}` : "/admin/users";
-  const invitarAbierto = params.invitar === "1" || Boolean((success || error) && plan === "sin-acceso");
+  const invitarAbierto = plan === "sin-acceso";
   const profiles = crudas;
   const totalPaginas = Math.max(1, Math.ceil((totalFiltradas ?? 0) / POR_PAGINA));
 
@@ -285,8 +284,23 @@ export default async function AdminUsersPage({ searchParams }: { searchParams?: 
         ))}
       </div>
 
-      {/* Todas de una, sin abrir nada: el pedido fue "un boton masivo". El
-          panel de abajo sigue para elegir una por una y ver el mail. */}
+      {/* Primero, una por una (2026-12-10): con el boton masivo arriba, Brunela
+          entendia que solo se podia invitar a todas juntas. */}
+      {invitar && plan === "sin-acceso" && (
+        <AdminNueva id="invitar-a-volver" abierto={invitarAbierto} titulo="Invitar a volver" sub="A una sola con el botón «Invitar» de su fila, o marcá a varias">
+          <InvitarAVolver
+            alumnas={invitar.alumnas}
+            novedades={invitar.novedades}
+            disponible={invitar.disponible}
+            avisoNoDisponible={invitar.aviso}
+            appUrl={getAppUrl()}
+            volverA="/admin/users?plan=sin-acceso"
+          />
+        </AdminNueva>
+      )}
+
+      {/* Todas de una, sin abrir nada: el pedido fue "un boton masivo". Va
+          despues de la lista para elegir. */}
       {invitar && plan === "sin-acceso" && (
         <form action={mandarVolverAlEstudioAction} className="au-masivo">
           <input type="hidden" name="volverA" value="/admin/users?plan=sin-acceso" />
@@ -294,7 +308,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams?: 
           <span className="au-masivo-ico" aria-hidden="true"><Heart size={18} strokeWidth={0} fill="currentColor" /></span>
           <span className="au-masivo-txt">
             <strong>{elegiblesVolver.length === 0 ? "Por ahora no hay a quién invitar" : elegiblesVolver.length === 1 ? "1 alumna sin plan puede recibir la invitación" : `${elegiblesVolver.length} alumnas sin plan pueden recibir la invitación`}</strong>
-            <small>Un mail tuyo, cálido, para que vuelvan al estudio. Nunca habla de pagos.{invitar.alumnas.length > elegiblesVolver.length ? ` ${invitar.alumnas.length - elegiblesVolver.length} no lo reciben ahora (se dieron de baja o ya les llegó hace poco).` : ""}</small>
+            <small>Esto le manda el mail a todas juntas. Para una sola, usá su botón en la lista.{invitar.alumnas.length > elegiblesVolver.length ? ` ${invitar.alumnas.length - elegiblesVolver.length} no lo reciben ahora (se dieron de baja o ya les llegó hace poco).` : ""}</small>
           </span>
           {elegiblesVolver.length > 0 && <BotonEnviar
             className="au-masivo-btn"
@@ -305,19 +319,6 @@ export default async function AdminUsersPage({ searchParams }: { searchParams?: 
             <Send size={15} strokeWidth={2.2} aria-hidden="true" /> {elegiblesVolver.length === 1 ? "Invitarla a volver" : `Invitar a las ${elegiblesVolver.length} a volver`}
           </BotonEnviar>}
         </form>
-      )}
-
-      {invitar && plan === "sin-acceso" && (
-        <AdminNueva id="invitar-a-volver" abierto={invitarAbierto} titulo="Elegir a quiénes y ver el mail" sub="Para mandarle solo a algunas, o mirar cómo les llega">
-          <InvitarAVolver
-            alumnas={invitar.alumnas}
-            novedades={invitar.novedades}
-            disponible={invitar.disponible}
-            avisoNoDisponible={invitar.aviso}
-            appUrl={getAppUrl()}
-            volverA="/admin/users?plan=sin-acceso"
-          />
-        </AdminNueva>
       )}
 
       <AdminBuscador
@@ -396,41 +397,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams?: 
 
                 <details className="au-editar" open={profile.id === editar} id={`editar-${profile.id}`}>
                   <summary><Pencil size={13} strokeWidth={2} aria-hidden="true" /> Editar accesos <ChevronDown size={14} strokeWidth={2} className="ad-flecha" aria-hidden="true" /></summary>
-                  <form action={updateProfileAdminAction} className="au-form">
-                    <input name="profileId" type="hidden" value={profile.id} />
-                    <label className="au-campo">
-                      <span>Plan</span>
-                      <Desplegable defaultValue={profile.membership_tier} name="membershipTier" opciones={[
-                        { value: "none", label: "Sin plan" },
-                        { value: "corps_de_ballet", label: "Corps de Ballet" },
-                        { value: "solista", label: "Solista" },
-                        { value: "principal", label: "Principal" },
-                      ]} />
-                    </label>
-                    <label className="au-campo">
-                      <span>Nivel técnico</span>
-                      <Desplegable defaultValue={profile.technical_level} name="technicalLevel" opciones={[
-                        { value: "principiante", label: "Principiante" },
-                        { value: "intermedio", label: "Intermedio" },
-                        { value: "avanzado", label: "Avanzado" },
-                        { value: "profesional", label: "Profesional" },
-                        { value: "maestro", label: "Maestro" },
-                      ]} />
-                    </label>
-                    <label className="pf-switch au-switch">
-                      <input defaultChecked={profile.onboarding_completed} name="onboardingCompleted" type="checkbox" role="switch" />
-                      <span className="pf-switch-pista" aria-hidden="true"><span /></span>
-                      <span className="pf-switch-txt">Onboarding completo</span>
-                    </label>
-                    <label className="pf-switch au-switch">
-                      <input defaultChecked={profile.is_admin} name="isAdmin" type="checkbox" role="switch" />
-                      <span className="pf-switch-pista" aria-hidden="true"><span /></span>
-                      <span className="pf-switch-txt">Es admin <small>entra al panel</small></span>
-                    </label>
-                    <BotonEnviar className="pf-guardar au-guardar" pendingLabel="Guardando…">
-                      <Check size={16} strokeWidth={2.4} aria-hidden="true" /> Guardar
-                    </BotonEnviar>
-                  </form>
+                  <EditarAccesos alumna={profile} />
                 </details>
 
                 {gratisDisponible && (

@@ -71,6 +71,7 @@ export async function upsertCategoryAction(formData: FormData) {
   // Sin esto, Brunela crea una categoria y no la ve hasta que expire el cache.
   invalidarCategorias();
   revalidatePath("/admin/categories");
+  revalidatePath("/admin/videos");
   revalidatePath("/dashboard/library");
   redirectMsg("success", "Categoría guardada.");
 }
@@ -79,6 +80,13 @@ export async function deleteCategoryAction(formData: FormData) {
   await requireAdmin();
   const supabase = await createSupabaseAdminClient();
   const id = String(formData.get("id") ?? "");
+
+  // Borrar una en uso dejaria esas clases con un nombre crudo: se apaga.
+  const { data: cat } = await supabase.from("categories").select("slug").eq("id", id).maybeSingle<{ slug: string }>();
+  if (cat) {
+    const { count } = await supabase.from("videos").select("id", { count: "exact", head: true }).contains("category_slugs", [cat.slug]);
+    if (count) redirectMsg("error", `No se borró: ${count === 1 ? "la usa 1 clase" : `la usan ${count} clases`}. Sacásela primero, o apagala.`);
+  }
 
   const { error } = await supabase.from("categories").delete().eq("id", id);
 

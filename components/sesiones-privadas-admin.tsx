@@ -1,13 +1,15 @@
-import { CalendarPlus, Check, ChevronDown, Clock, Link2Off, Lock, Pencil, StickyNote, X } from "lucide-react";
+import { CalendarPlus, Check, ChevronDown, Clock, Link2Off, Lock, Pencil, Repeat, StickyNote, X } from "lucide-react";
 import { BotonEnviar } from "@/components/boton-enviar";
 import { Desplegable } from "@/components/desplegable";
 import { CampoFecha } from "@/components/campo-fecha";
 import { CampoHora } from "@/components/campo-hora";
 import { ElegirConBuscador } from "@/components/elegir-con-buscador";
+import { RepetirSemanal } from "@/components/repetir-semanal";
+import { diasEnTexto, type SeriePrivada } from "@/src/features/studio/series-privadas-reglas";
 import { ProveedorIcono } from "@/components/proveedor-icono";
 import { NOMBRE_PROVEEDOR } from "@/src/features/studio/enlace-clase";
 import {
-  agendarSesionPrivadaAction, cancelarSesionPrivadaAction, editarSesionPrivadaAction,
+  agendarSesionPrivadaAction, cancelarSesionPrivadaAction, editarSesionPrivadaAction, enlaceDeSeriePrivadaAction, frenarSeriePrivadaAction,
 } from "@/src/features/admin/sesiones-privadas-actions";
 import {
   DURACIONES, DURACION_POR_DEFECTO, estadoVisible, fechaHoraCorta, isoAMadrid, proveedorDePrivada,
@@ -89,6 +91,7 @@ export function FormAgendarPrivada({
         </div>
       )}
       <Campos fecha={fecha} idBase={"nueva-" + (alumnaId ?? "x")} />
+      <RepetirSemanal />
       <div className="spa-pie">
         <p className="spa-ayuda">
           {nombre ? `A ${nombre} le llega un mensaje a su chat privado con el día y la hora.` : "A la alumna le llega un mensaje a su chat privado con el día y la hora."}
@@ -98,6 +101,57 @@ export function FormAgendarPrivada({
         </BotonEnviar>
       </div>
     </form>
+    </>
+  );
+}
+
+/** Las que se repiten todas las semanas. No muestra nada si no hay ninguna. */
+export function ListaSeriesPrivadas({ series, volverA, nombreDe }: { series: SeriePrivada[]; volverA: string; nombreDe?: Record<string, string> }) {
+  if (series.length === 0) return null;
+  return (
+    <>
+    <style>{CSS}</style>
+    <ul className="spa-lista">
+      {series.map((s) => (
+        <li key={s.id} className="spa-fila es-agendada">
+          <div className="spa-fila-cab">
+            <span className="spa-fila-ico" aria-hidden="true"><Repeat size={15} strokeWidth={2.3} /></span>
+            <div className="spa-fila-txt">
+              <p className="spa-fila-titulo" style={{ textTransform: "none" }}>
+                {nombreDe?.[s.alumna_id] ? <><a href={`/admin/users/${s.alumna_id}#privadas`}>{nombreDe[s.alumna_id]}</a> · </> : null}
+                Todos {diasEnTexto([s.dia_semana])} a las {s.hora}
+              </p>
+              <p className="spa-fila-meta">
+                <span><Clock size={12} strokeWidth={2.4} aria-hidden="true" /> {s.duracion_minutos} min</span>
+                {s.enlace ? <span className="spa-chip spa-chip--ok">Enlace listo</span> : <span className="spa-chip spa-chip--falta"><Link2Off size={11} strokeWidth={2.6} aria-hidden="true" /> Sin enlace todavía</span>}
+              </p>
+            </div>
+          </div>
+          <details className="spa-editar">
+            <summary>
+              <Pencil size={13} strokeWidth={2.2} aria-hidden="true" /> Enlace o dejar de repetir
+              <ChevronDown size={14} strokeWidth={2} className="spa-flecha" aria-hidden="true" />
+            </summary>
+            <form action={enlaceDeSeriePrivadaAction} className="spa-form">
+              <input type="hidden" name="id" value={s.id} />
+              <input type="hidden" name="volverA" value={volverA} />
+              <label className="spa-campo spa-campo--ancho">
+                <span>Enlace de Meet o Zoom <small>(para todas las que faltan)</small></span>
+                <input type="url" name="enlace" inputMode="url" autoComplete="off" defaultValue={s.enlace ?? ""} placeholder="https://meet.google.com/…" />
+              </label>
+              <div className="spa-pie">
+                <BotonEnviar className="spa-btn" formAction={frenarSeriePrivadaAction} pendingLabel="Frenando…" confirmar="¿Dejar de repetirla? Se cancelan las que faltan y le avisamos por su chat.">
+                  <X size={15} strokeWidth={2.4} aria-hidden="true" /> Dejar de repetir
+                </BotonEnviar>
+                <BotonEnviar className="spa-btn spa-btn--lleno" pendingLabel="Guardando…">
+                  <Check size={16} strokeWidth={2.4} aria-hidden="true" /> Guardar enlace
+                </BotonEnviar>
+              </div>
+            </form>
+          </details>
+        </li>
+      ))}
+    </ul>
     </>
   );
 }

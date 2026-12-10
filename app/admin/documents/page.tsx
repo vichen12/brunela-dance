@@ -11,7 +11,8 @@ import { AdminDocumentUpload } from "@/components/admin-document-upload";
 import { AdminAviso, AdminBoton, AdminCabecera, AdminCifras, AdminNueva, AdminGuia, AdminVacio } from "@/components/admin-ui";
 import { AdminBuscador } from "@/components/admin-buscador";
 import { Paginacion, hrefConPagina } from "@/components/paginacion";
-import { CATEGORIAS, CATEGORIA_LABEL } from "@/src/features/studio/catalogo-clases";
+import { leerCategorias } from "@/src/lib/categorias";
+import type { Opcion } from "@/src/features/studio/catalogo-clases";
 
 export const dynamic = "force-dynamic";
 
@@ -71,7 +72,7 @@ function peso(kb: number | null) {
  * Categoria y clase son LISTAS y no texto libre: la pantalla de la alumna
  * agrupa por el slug exacto, y "ballet " con un espacio era otra categoria.
  */
-function Campos({ doc, clases }: { doc?: Doc; clases: ClaseCorta[] }) {
+function Campos({ doc, clases, categorias }: { doc?: Doc; clases: ClaseCorta[]; categorias: Opcion[] }) {
   const opcionesClase = [
     { value: "", label: "Ninguna" },
     ...clases.map((c) => ({ value: c.slug, label: c.title_i18n?.es ?? c.slug })),
@@ -83,9 +84,9 @@ function Campos({ doc, clases }: { doc?: Doc; clases: ClaseCorta[] }) {
   }
   const opcionesCategoria = [
     { value: "", label: "Ninguna" },
-    ...CATEGORIAS.map((c) => ({ value: c.slug, label: c.label })),
+    ...categorias.map((c) => ({ value: c.slug, label: c.label })),
   ];
-  if (doc?.category_slug && !CATEGORIAS.some((c) => c.slug === doc.category_slug)) {
+  if (doc?.category_slug && !categorias.some((c) => c.slug === doc.category_slug)) {
     opcionesCategoria.push({ value: doc.category_slug, label: `${doc.category_slug} (vieja)` });
   }
 
@@ -159,6 +160,7 @@ function Campos({ doc, clases }: { doc?: Doc; clases: ClaseCorta[] }) {
 
 export default async function AdminDocumentsPage({ searchParams }: { searchParams?: SearchParams }) {
   await requireAdmin();
+  const { opciones: categorias, etiquetas: CATEGORIA_LABEL } = await leerCategorias();
   const supabase = await createSupabaseServerClient();
   const params = (await searchParams) ?? {};
   const success = typeof params.success === "string" ? params.success : null;
@@ -201,8 +203,8 @@ export default async function AdminDocumentsPage({ searchParams }: { searchParam
   const slugsUsados = [...new Set(docs.map((d) => d.category_slug).filter((c): c is string => Boolean(c)))];
   const opcionesCategoriaFiltro = [
     { key: "", label: "Cualquier categoría" },
-    ...CATEGORIAS.map((c) => ({ key: c.slug, label: c.label })),
-    ...slugsUsados.filter((c) => !CATEGORIAS.some((x) => x.slug === c)).map((c) => ({ key: c, label: c })),
+    ...categorias.map((c) => ({ key: c.slug, label: c.label })),
+    ...slugsUsados.filter((c) => !categorias.some((x) => x.slug === c)).map((c) => ({ key: c, label: CATEGORIA_LABEL[c] ?? c })),
     { key: "-", label: "Sin categoría" },
   ];
 
@@ -259,7 +261,7 @@ export default async function AdminDocumentsPage({ searchParams }: { searchParam
       <AdminNueva abierto={abrirNueva} titulo="Subir un documento" sub="Archivo, quién lo ve y, si querés, a qué clase o categoría va atado">
         <form action={upsertDocumentAction}>
           <input name="id" type="hidden" value="" />
-          <Campos clases={clases} />
+          <Campos clases={clases} categorias={categorias} />
           <div className="doc-pie">
             <BotonEnviar className="ad-btn ad-btn--lleno" pendingLabel="Guardando…">Guardar documento</BotonEnviar>
           </div>
@@ -279,7 +281,7 @@ export default async function AdminDocumentsPage({ searchParams }: { searchParam
       <AdminNueva abierto={abrirNueva} titulo="Subir un documento" sub="Archivo, quién lo ve y, si querés, a qué clase o categoría va atado">
         <form action={upsertDocumentAction}>
           <input name="id" type="hidden" value="" />
-          <Campos clases={clases} />
+          <Campos clases={clases} categorias={categorias} />
           <div className="doc-pie">
             <BotonEnviar className="ad-btn ad-btn--lleno" pendingLabel="Guardando…">Guardar documento</BotonEnviar>
           </div>
@@ -336,7 +338,7 @@ export default async function AdminDocumentsPage({ searchParams }: { searchParam
                   </summary>
                   <form action={upsertDocumentAction}>
                     <input name="id" type="hidden" value={doc.id} />
-                    <Campos doc={doc} clases={clases} />
+                    <Campos doc={doc} clases={clases} categorias={categorias} />
                     <div className="doc-pie">
                       <BotonEnviar className="ad-btn ad-btn--lleno" pendingLabel="Guardando…">Guardar cambios</BotonEnviar>
                       <BotonEnviar

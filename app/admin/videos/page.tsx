@@ -1,5 +1,6 @@
 import { legible } from "@/src/features/admin/mensaje-legible";
 import { deleteVideoAction, requeueMuxJobAction, upsertVideoAction } from "@/src/features/admin/actions";
+import { leerCategorias } from "@/src/lib/categorias";
 import { leerMateriales } from "@/src/features/studio/materiales";
 import { Archive, BarChart3, Check, Clapperboard, Clock, Eye, EyeOff, Languages, Play, Plus, Rocket, Search, Star, Tag, Users, X } from "lucide-react";
 import { AdminAviso, AdminBoton, AdminCabecera, AdminCifras, AdminNueva, AdminVacio } from "@/components/admin-ui";
@@ -17,8 +18,6 @@ import {
   type UbicacionEnPlan,
 } from "@/src/features/admin/planes-de-trabajo";
 import {
-  CATEGORIA_LABEL,
-  CATEGORIAS,
   NIVELES,
   TIPOS_DE_CONTENIDO,
   nivelARango,
@@ -254,7 +253,7 @@ function MuxStatus({ job }: { job: MuxJob }) {
 
 // ── Upload form (real Bunny upload: video file + audio file per language) ────────
 
-function UploadForm({ bunnyReady, programas, materiales }: { bunnyReady: boolean; programas: PlanParaElegir[]; materiales: Opcion[] }) {
+function UploadForm({ bunnyReady, programas, materiales, categorias }: { bunnyReady: boolean; programas: PlanParaElegir[]; materiales: Opcion[]; categorias: Opcion[] }) {
   if (!bunnyReady) {
     return (
       <div style={{ marginTop: 16, fontSize: 13.5, color: "#8A4A2E", background: "#FFF4E8", border: "1px solid #FFE2D3", borderRadius: 20, padding: "16px 18px", lineHeight: 1.6 }}>
@@ -263,7 +262,7 @@ function UploadForm({ bunnyReady, programas, materiales }: { bunnyReady: boolean
     );
   }
 
-  return <AdminVideoUpload programas={programas} materiales={materiales} />;
+  return <AdminVideoUpload programas={programas} materiales={materiales} categorias={categorias} />;
 }
 
 // ── Page ───────────────────────────────────────────────────────────────────────
@@ -279,6 +278,7 @@ export default async function AdminVideosPage({ searchParams }: { searchParams?:
   const success = typeof params.success === "string" ? params.success : null;
   const error = typeof params.error === "string" ? params.error : null;
   const bunnyReady = hasBunnyStreamEnv();
+  const { opciones: categorias, etiquetas: CATEGORIA_LABEL } = await leerCategorias();
 
   // Lista LIVIANA de todas las clases (son decenas, no miles), para dos cosas:
   //   · los materiales escritos a mano con "Otro" en cualquier clase: aparecen
@@ -324,7 +324,7 @@ export default async function AdminVideosPage({ searchParams }: { searchParams?:
   const fPlan = PLANES.some((e) => e.key === params.plan) ? (params.plan as string) : "";
   // Filtros por vocabulario de la clase (2026-10-25). Las opciones salen del
   // mismo catalogo que el formulario: solo se acepta un valor que exista.
-  const OPC_CATEGORIA = [{ key: "", label: "Cualquier categoría" }, ...CATEGORIAS.map((c) => ({ key: c.slug as string, label: c.label as string }))];
+  const OPC_CATEGORIA = [{ key: "", label: "Cualquier categoría" }, ...categorias.map((c) => ({ key: c.slug, label: c.label }))];
   const OPC_NIVEL = [{ key: "", label: "Cualquier nivel" }, ...NIVELES.map((n) => ({ key: n.slug as string, label: n.label as string }))];
   const OPC_MATERIAL = [{ key: "", label: "Cualquier material" }, ...materiales.map((m) => ({ key: m.slug, label: m.label }))];
   const OPC_TIPO = [{ key: "", label: "Cualquier tipo" }, ...TIPOS_DE_CONTENIDO.map((t) => ({ key: t.slug as string, label: t.label as string }))];
@@ -522,7 +522,7 @@ export default async function AdminVideosPage({ searchParams }: { searchParams?:
 
       {/* Subir una clase, plegado. */}
       <AdminNueva abierto={abrirNueva} titulo="Subir una clase nueva" sub="Video, idiomas, categoría, nivel, materiales y planes">
-        <UploadForm bunnyReady={bunnyReady} programas={programas} materiales={materiales} />
+        <UploadForm bunnyReady={bunnyReady} programas={programas} materiales={materiales} categorias={categorias} />
       </AdminNueva>
 
       <AdminBuscador
@@ -582,7 +582,7 @@ export default async function AdminVideosPage({ searchParams }: { searchParams?:
               { clave: "Categoría", ok: (video.category_slugs?.length ?? 0) > 0 },
             ];
             const cuantosListos = listo.filter((l) => l.ok).length;
-            const categorias = (video.category_slugs ?? []).map((c) => CATEGORIA_LABEL[c] ?? c).join(", ");
+            const suCategoria = (video.category_slugs ?? []).map((c) => CATEGORIA_LABEL[c] ?? c).join(", ");
             const usoN = alumnasPorClase.get(video.id)?.size ?? 0;
 
             return (
@@ -608,7 +608,7 @@ export default async function AdminVideosPage({ searchParams }: { searchParams?:
                     <ul className="acl-datos">
                       <li title="Quién la ve"><Users size={14} strokeWidth={2} aria-hidden="true" /> {planesTexto}</li>
                       <li title="Nivel"><BarChart3 size={14} strokeWidth={2} aria-hidden="true" /> {nivelEnTexto(video.recommended_min_level, video.recommended_max_level)}</li>
-                      {categorias && <li title="Categoría"><Tag size={14} strokeWidth={2} aria-hidden="true" /> {categorias}</li>}
+                      {suCategoria && <li title="Categoría"><Tag size={14} strokeWidth={2} aria-hidden="true" /> {suCategoria}</li>}
                       {allLocales.length > 0 && <li title="Idiomas"><Languages size={14} strokeWidth={2} aria-hidden="true" /> {allLocales.map((l) => LOCALE_FLAGS[l] ?? l).join(" · ")}</li>}
                     </ul>
 
@@ -644,6 +644,8 @@ export default async function AdminVideosPage({ searchParams }: { searchParams?:
                         planes={programas}
                         ubicaciones={ubicacionesPorClase.get(video.id) ?? SIN_UBICACION}
                         materiales={materiales}
+                        categorias={categorias}
+                        etiquetasCategoria={CATEGORIA_LABEL}
                         abrirAlInicio={video.id === editar}
                       />
                       {video.status !== "published" && (

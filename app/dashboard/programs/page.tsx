@@ -15,7 +15,8 @@ import { createSupabaseServerClient } from "@/src/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/src/lib/supabase/admin";
 import { getCurrentProfile } from "@/src/features/auth/profile";
 import { getProgresoDelUsuario } from "@/src/features/studio/progress";
-import { CATEGORIA_LABEL, nivelEnTexto } from "@/src/features/studio/catalogo-clases";
+import { leerCategorias } from "@/src/lib/categorias";
+import { nivelEnTexto } from "@/src/features/studio/catalogo-clases";
 import { avanceDelPlan, completarConDescansos, esFaltaDeColumnaDescanso } from "@/src/features/studio/dias-de-plan";
 import { portadaDeClase, portadaDePlan, portadaDePlanVitrina } from "@/src/lib/video/portada";
 
@@ -95,6 +96,7 @@ export default async function DashboardProgramsPage({ searchParams }: { searchPa
   const pagina = Math.max(0, Math.min(100, Number(params.pagina) || 0));
   const POR_PAGINA = 9;
   const { user } = await requireUser();
+  const { etiquetas: CATEGORIA_LABEL } = await leerCategorias();
   const supabase = await createSupabaseServerClient();
   const admin = createSupabaseAdminClient();
 

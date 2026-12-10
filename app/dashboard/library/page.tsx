@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Paginacion } from "@/components/paginacion";
 import { Play, Lock, Search, ArrowRight, X, Clock, BarChart3, Sparkles, CheckCircle2, Library } from "lucide-react";
 import { Movimiento, Revelar, Aparecer, Grilla, Item, Pildoras, SelectAuto } from "@/components/biblioteca-motion";
+import { leerCategorias } from "@/src/lib/categorias";
 import { requireUser } from "@/src/features/auth/guards";
 import { createSupabaseServerClient } from "@/src/lib/supabase/server";
 import { getCurrentProfile } from "@/src/features/auth/profile";
@@ -16,8 +17,6 @@ import {
   type VideoStatus,
 } from "@/src/features/studio/helpers";
 import {
-  CATEGORIAS,
-  CATEGORIA_LABEL,
   NIVELES,
   nivelEnTexto,
   planesDesde,
@@ -131,17 +130,6 @@ function catGradient(slugs: string[]): string {
 const POR_PAGINA = 12;
 /** Tope de la consulta. El catalogo es de decenas o pocos cientos de clases. */
 const TOPE_CATALOGO = 600;
-
-/**
- * Los chips fijos salen de la MISMA lista que el desplegable de /admin/videos.
- * Cuando estaban escritos aca aparte, agregar una categoria en el panel la
- * dejaba en el filtro como slug crudo en minuscula -- "pies-y-tobillos" -- y
- * nadie se enteraba hasta verlo en pantalla.
- */
-const FIXED_FILTERS = [
-  { key: "all", label: "Todas" },
-  ...CATEGORIAS.map((c) => ({ key: c.slug, label: c.label })),
-];
 
 /**
  * Slugs que cuentan como parte de una categoria.
@@ -269,6 +257,12 @@ function coincideDuracion(segundos: number, rango: string): boolean {
 
 export default async function DashboardLibraryPage({ searchParams }: { searchParams?: SearchParams }) {
   const { user } = await requireUser();
+  // Las categorias que edita Brunela en /admin/categories, en su orden.
+  const { opciones: categoriasActivas, etiquetas: CATEGORIA_LABEL } = await leerCategorias();
+  const FIXED_FILTERS = [
+    { key: "all", label: "Todas" },
+    ...categoriasActivas.map((c) => ({ key: c.slug, label: c.label })),
+  ];
   const supabase = await createSupabaseServerClient();
   const params = (await searchParams) ?? {};
   // ⚠️ El checkout de packs vuelve aca con ?success=. Antes nadie lo leia: la
@@ -459,7 +453,7 @@ export default async function DashboardLibraryPage({ searchParams }: { searchPar
   const filters = [
     FIXED_FILTERS[0],
     ...FIXED_FILTERS.slice(1).filter((f) => dbCats.includes(f.key)),
-    ...dbCats.filter((c) => !FIXED_FILTERS.some((f) => f.key === c)).map((c) => ({ key: c, label: c })),
+    ...dbCats.filter((c) => !FIXED_FILTERS.some((f) => f.key === c)).map((c) => ({ key: c, label: CATEGORIA_LABEL[c] ?? c })),
   ];
 
   const porCategoria = videos.filter((v) => coincideCategoria(v.category_slugs, activeCategory));
@@ -472,7 +466,7 @@ export default async function DashboardLibraryPage({ searchParams }: { searchPar
   const porTexto = termino
     ? porCategoria.filter((v) =>
         normalizar(
-          [resolveI18nText(v.title_i18n), resolveI18nText(v.description_i18n ?? {}), ...v.category_slugs].join(" ")
+          [resolveI18nText(v.title_i18n), resolveI18nText(v.description_i18n ?? {}), ...v.category_slugs.map((c) => CATEGORIA_LABEL[c] ?? c)].join(" ")
         ).includes(termino)
       )
     : porCategoria;
@@ -689,7 +683,7 @@ export default async function DashboardLibraryPage({ searchParams }: { searchPar
               // La foto que subio Brunela gana; si no hay, el cuadro de Bunny
               // firmado (src/lib/video/portada.ts).
               const thumbSrc = portadaDeClase(video);
-              const categoria = CATEGORIA_LABEL[video.category_slugs[0]] ?? video.category_slugs[0] ?? "Clase";
+              const categorias = video.category_slugs.length ? video.category_slugs.map((c) => CATEGORIA_LABEL[c] ?? c) : ["Clase"];
               const fecha = fechaCorta(video.published_at);
 
               return (
@@ -728,7 +722,7 @@ export default async function DashboardLibraryPage({ searchParams }: { searchPar
                       </div>
                       <div className="bib-info">
                         <p className="bib-cat">
-                          <span className="bib-cat-chip">{categoria}</span>
+                          {categorias.map((c) => <span key={c} className="bib-cat-chip">{c}</span>)}
                           {fecha ? <span className="bib-fecha">{fecha}</span> : null}
                         </p>
                         <h3 className="bib-card-titulo">{title}</h3>

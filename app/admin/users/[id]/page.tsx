@@ -14,7 +14,8 @@ import { resolveI18nText } from "@/src/features/studio/helpers";
 import { requireAdmin } from "@/src/features/auth/guards";
 import { getFichaAlumna } from "@/src/features/admin/analitica/alumna";
 import { Paginacion } from "@/components/paginacion";
-import { CupoMes, FormAgendarPrivada, ListaPrivadasAdmin } from "@/components/sesiones-privadas-admin";
+import { leerSeries } from "@/src/features/admin/series-privadas";
+import { CupoMes, FormAgendarPrivada, ListaPrivadasAdmin, ListaSeriesPrivadas } from "@/components/sesiones-privadas-admin";
 import {
   AVISO_FALTA_MIGRACION_PRIVADAS, COLUMNAS_PRIVADA, CUPO_MENSUAL, claveMes, contarDelMes, esFaltaDeTabla, finDe,
   type SesionPrivada,
@@ -91,6 +92,7 @@ export default async function FichaAlumnaPage({ params, searchParams }: Props) {
   const privadasDisponible = !privadasRes.error;
   if (privadasRes.error && !esFaltaDeTabla(privadasRes.error)) console.error("[ficha] sesiones privadas:", privadasRes.error.message);
   const privadas = (privadasRes.data ?? []) as SesionPrivada[];
+  const seriesPrivadas = (privadasDisponible ? await leerSeries(db, { alumnaId: id }) : null) ?? [];
   const ahoraMs = Date.now();
   // Proximas primero (de la mas cercana a la mas lejana); despues, las pasadas
   // y canceladas recientes, hasta 6.
@@ -415,6 +417,7 @@ export default async function FichaAlumnaPage({ params, searchParams }: Props) {
           <div role="status" className="ad-aviso ad-aviso--error">{AVISO_FALTA_MIGRACION_PRIVADAS}</div>
         ) : (
           <>
+            <ListaSeriesPrivadas series={seriesPrivadas} volverA={`/admin/users/${id}#privadas`} />
             <ListaPrivadasAdmin sesiones={privadasProximas} volverA={`/admin/users/${id}#privadas`} vacio="No tiene ninguna sesión privada agendada." />
             <details className="fa-agendar" open={privadasProximas.length === 0 && esPrincipal}>
               <summary><CalendarPlus size={15} strokeWidth={2.2} aria-hidden="true" /> Agendar una sesión privada</summary>

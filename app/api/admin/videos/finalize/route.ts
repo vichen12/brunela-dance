@@ -8,12 +8,12 @@ import { getBunnyStreamEnv } from "@/src/lib/env";
 import { bunnyHlsUrl, bunnyThumbnailUrl, deleteBunnyVideo } from "@/src/lib/video/bunny";
 import { audioLabel, audioObjectPath, isAudioLocale, ORIGINAL_LOCALE } from "@/src/lib/audio/config";
 import {
-  CATEGORIA_SLUGS,
   limpiarMaterialEscrito,
   NIVEL_SLUGS,
   TIPO_SLUGS,
   nivelARango
 } from "@/src/features/studio/catalogo-clases";
+import { leerCategorias } from "@/src/lib/categorias";
 import { prepararAvisoDeClaseNueva } from "@/src/features/correos/clase-nueva";
 import { esFaltaDeColumnaDescanso } from "@/src/features/studio/dias-de-plan";
 
@@ -37,7 +37,7 @@ const CAMPO_LEGIBLE: Record<string, string> = {
   status: "estado",
   durationSeconds: "duración",
   contentType: "tipo de contenido",
-  categorySlug: "categoría",
+  categorySlugs: "categoría",
   nivel: "nivel",
   equipment: "materiales",
   programId: "plan de trabajo",
@@ -67,7 +67,8 @@ const schema = z.object({
   status: z.enum(["draft", "published"]),
   durationSeconds: z.coerce.number().int().positive(),
   contentType: z.enum(CONTENT_TYPES),
-  categorySlug: z.enum(CATEGORIA_SLUGS),
+  /** Una o varias. Las que no existan se descartan abajo, sin frenar la subida. */
+  categorySlugs: z.array(z.string().min(1)).min(1).max(20),
   nivel: z.enum(NIVEL_SLUGS),
   /**
    * Listas cerradas y no texto libre: antes esto era un CSV, y "Colchoneta" y
@@ -120,6 +121,10 @@ export async function POST(request: Request) {
   // antes, una repetida frenaba la subida DESPUES de subir el video entero.
   const slug = await direccionLibre(supabase, "videos", data.slug?.trim() || data.titleEs);
 
+  // El video ya subio: si justo se borro una categoria, no se frena por eso.
+  const { etiquetas } = await leerCategorias();
+  const categorias = [...new Set(data.categorySlugs)].filter((c) => c in etiquetas);
+
   const { BUNNY_STREAM_LIBRARY_ID } = getBunnyStreamEnv();
 
   const payload = {
@@ -134,9 +139,7 @@ export async function POST(request: Request) {
     status: data.status,
     duration_seconds: data.durationSeconds,
     content_type: data.contentType,
-    // La categoria es una sola, pero la columna es un array desde el primer
-    // dia y la biblioteca filtra con `overlaps`. Se guarda como array de uno.
-    category_slugs: [data.categorySlug],
+    category_slugs: categorias,
     ...(() => {
       const { min, max } = nivelARango(data.nivel);
       return { recommended_min_level: min, recommended_max_level: max };

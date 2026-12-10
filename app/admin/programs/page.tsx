@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CATEGORIAS } from "@/src/features/studio/catalogo-clases";
+import { leerCategorias } from "@/src/lib/categorias";
 import { BuscadorDeClases } from "@/components/buscador-de-clases";
 import type { ClaseParaBuscar } from "@/src/features/admin/buscar-clases";
 import { portadaDeClase, portadaDePlan } from "@/src/lib/video/portada";
@@ -112,7 +112,7 @@ export default async function AdminProgramsPage({ searchParams }: { searchParams
     { key: "solista", label: "Desde Solista" },
     { key: "principal", label: "Solo Principal" },
   ];
-  const OPC_CATEGORIA = [{ key: "", label: "Cualquier categoría" }, ...CATEGORIAS.map((c) => ({ key: c.slug as string, label: c.label as string }))];
+  const OPC_CATEGORIA = [{ key: "", label: "Cualquier categoría" }, ...(await leerCategorias()).opciones.map((c) => ({ key: c.slug, label: c.label }))];
   const fPlanProg = OPC_PLAN.some((o) => o.key && o.key === params.plan) ? (params.plan as string) : "";
   const fCategoriaProg = OPC_CATEGORIA.some((o) => o.key && o.key === params.categoria) ? (params.categoria as string) : "";
 

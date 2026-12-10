@@ -15,7 +15,6 @@ import { BloqueSoloParaVos } from "@/components/bloque-solo-para-vos";
 import { ClaseEnPlanes } from "@/components/clase-en-planes";
 import type { PlanParaElegir, UbicacionEnPlan } from "@/src/features/admin/planes-de-trabajo";
 import {
-  CATEGORIAS,
   ESTADOS,
   MATERIALES,
   type Opcion,
@@ -120,12 +119,16 @@ function VideoForm({
   planes,
   ubicaciones,
   materiales,
+  categorias,
+  etiquetasCategoria,
   onGuardado,
 }: {
   video: VideoRecord;
   planes: PlanParaElegir[];
   ubicaciones: UbicacionEnPlan[];
   materiales?: Opcion[];
+  categorias: Opcion[];
+  etiquetasCategoria: Record<string, string>;
   onGuardado: () => void;
 }) {
 
@@ -168,18 +171,6 @@ function VideoForm({
             opciones={TIPOS_DE_CONTENIDO.map((t) => ({ value: t.slug, label: t.label }))}
           />
         </F>
-        <F label="Categoría / Colección">
-          {/* La columna es un array y el formulario elige una: se muestra la
-              primera. Una clase vieja con dos categorias conserva la segunda
-              hasta que alguien guarde, y ahi queda con la elegida. */}
-          <Desplegable
-            style={inp}
-            defaultValue={video.category_slugs?.[0] ?? CATEGORIAS[0].slug}
-            name="categorySlug"
-            required
-            opciones={CATEGORIAS.map((c) => ({ value: c.slug, label: c.label }))}
-          />
-        </F>
         <F label="Nivel">
           <Desplegable
             style={inp}
@@ -193,6 +184,24 @@ function VideoForm({
               a segundos se hace en la accion: la base sigue guardando segundos. */}
           <input style={inp} defaultValue={Math.round(video.duration_seconds / 60)} min={1} name="durationMinutes" required type="number" />
         </F>
+      </div>
+
+      {/* Categorias: una o varias. Las que la clase ya tenia y hoy estan
+          apagadas se muestran igual, para no perderlas al guardar. */}
+      <div style={{ marginTop: 14 }}>
+        <Lbl>Categorías (podés elegir varias) <a href="/admin/categories" target="_blank" rel="noopener" style={{ float: "right", fontSize: 12, fontWeight: 800, color: "var(--pink-deep)" }}>Editar la lista</a></Lbl>
+        <SelectorMultiple
+          name="categorySlugs"
+          opciones={[
+            ...categorias,
+            ...(video.category_slugs ?? [])
+              .filter((s) => !categorias.some((c) => c.slug === s))
+              .map((s) => ({ slug: s, label: etiquetasCategoria[s] ?? s })),
+          ]}
+          inicial={video.category_slugs ?? []}
+          requerido
+          mensajeRequerido="Elegí al menos una categoría."
+        />
       </div>
 
       {/* 9 — materiales */}
@@ -313,12 +322,16 @@ export function EditarClase({
   planes = [],
   ubicaciones = [],
   materiales,
+  categorias,
+  etiquetasCategoria,
   abrirAlInicio = false,
 }: {
   video: VideoRecord;
   planes?: PlanParaElegir[];
   ubicaciones?: UbicacionEnPlan[];
   materiales?: Opcion[];
+  categorias: Opcion[];
+  etiquetasCategoria: Record<string, string>;
   /** Llega abierto: /admin/videos?editar=<id>, desde las sugerencias del buscador. */
   abrirAlInicio?: boolean;
 }) {
@@ -354,7 +367,9 @@ export function EditarClase({
           video={video}
           planes={planes}
           ubicaciones={ubicaciones}
-              materiales={materiales}
+          materiales={materiales}
+          categorias={categorias}
+          etiquetasCategoria={etiquetasCategoria}
           onGuardado={() => { setAbierto(false); setGuardado(true); }}
         />
       </AdminDrawer>

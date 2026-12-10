@@ -8,10 +8,9 @@
  *   crudos en minuscula, y una clase con "stretchin" no aparece en ningun
  *   filtro sin dar ningun error.
  *
- *   Ahora las cinco listas viven aca y las consumen el formulario de subida, el
- *   panel de edicion, los filtros de la biblioteca y el detalle de la clase. La
- *   migracion 20260921 inserta estas MISMAS categorias en public.categories: si
- *   se agrega una aca, hay que agregarla alla tambien.
+ *   Ahora las listas viven aca y las consumen el formulario de subida, el
+ *   panel de edicion, los filtros de la biblioteca y el detalle de la clase.
+ *   Las CATEGORIAS son la excepcion: salen de la base (src/lib/categorias.ts).
  *
  * ⚠️ LOS SLUGS SON DATOS, NO ETIQUETAS. Cambiar un slug deja huerfanas a las
  *    clases ya guardadas -- dejan de aparecer en su filtro, en silencio. Para
@@ -37,6 +36,12 @@ export const TIPO_LABEL: Record<string, string> = Object.fromEntries(
 
 // -- 6. Categoria / Coleccion ------------------------------------------------
 
+/**
+ * ⚠️ RESPALDO, no la fuente: las categorias de las clases son las de la tabla
+ * `categories`, que Brunela edita en /admin/categories. Se leen con
+ * leerCategorias() (src/lib/categorias.ts). Esto se usa si la base no contesta
+ * y para nombrar clases viejas.
+ */
 export const CATEGORIAS = [
   { slug: "ballet", label: "Ballet" },
   { slug: "tecnica", label: "Técnica" },
@@ -352,7 +357,6 @@ function slugsDe<T extends string>(opciones: readonly { slug: T }[]): [T, ...T[]
 }
 
 export const TIPO_SLUGS = slugsDe(TIPOS_DE_CONTENIDO);
-export const CATEGORIA_SLUGS = slugsDe(CATEGORIAS);
 export const NIVEL_SLUGS = slugsDe(NIVELES);
 export const MATERIAL_SLUGS = slugsDe(MATERIALES);
 export const PLAN_SLUGS = slugsDe(PLANES);

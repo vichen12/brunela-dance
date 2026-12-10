@@ -11,9 +11,9 @@ import { z } from "zod";
 import { requireAdmin } from "@/src/features/auth/guards";
 import { createSupabaseAdminClient } from "@/src/lib/supabase/admin";
 import { invalidarAjustes } from "@/src/lib/settings";
+import { leerCategorias } from "@/src/lib/categorias";
 import { deleteBunnyVideo, hasBunnyStreamEnv } from "@/src/lib/video/bunny";
 import {
-  CATEGORIA_SLUGS,
   limpiarMaterialEscrito,
   NIVEL_SLUGS,
   PLAN_SLUGS,
@@ -45,7 +45,8 @@ const videoSchema = z.object({
   /** Llega en MINUTOS desde el formulario; se convierte antes de guardar. */
   durationMinutes: z.coerce.number().int().positive().max(600),
   contentType: z.enum(TIPO_SLUGS),
-  categorySlug: z.enum(CATEGORIA_SLUGS),
+  /** Una o varias. Que existan se comprueba contra la base en la action. */
+  categorySlugs: z.array(z.string().min(1)).min(1).max(20),
   nivel: z.enum(NIVEL_SLUGS),
   /**
    * Listas cerradas y no texto libre. Antes esto era un CSV: "Colchoneta" y
@@ -98,6 +99,8 @@ const siteSettingSchema = z.object({
   value: z.string().min(1)
 });
 
+type ResultadoAccesos = { ok: boolean; mensaje: string };
+
 const profileSchema = z.object({
   profileId: z.string().uuid(),
   membershipTier: z.enum(["none", "corps_de_ballet", "solista", "principal"]),
@@ -145,7 +148,7 @@ const CAMPO_LEGIBLE: Record<string, string> = {
   status: "estado",
   durationMinutes: "duración",
   contentType: "tipo de contenido",
-  categorySlug: "categoría",
+  categorySlugs: "categoría",
   nivel: "nivel",
   equipment: "materiales",
   thumbnailUrl: "portada",
@@ -219,7 +222,7 @@ export async function upsertVideoAction(formData: FormData) {
     status: formData.get("status"),
     durationMinutes: formData.get("durationMinutes"),
     contentType: formData.get("contentType"),
-    categorySlug: formData.get("categorySlug"),
+    categorySlugs: [...new Set(formData.getAll("categorySlugs").map(String))],
     nivel: formData.get("nivel"),
     equipment: formData.getAll("equipment"),
     thumbnailUrl: formData.get("thumbnailUrl"),
@@ -237,15 +240,23 @@ export async function upsertVideoAction(formData: FormData) {
   // primera vez (aviso por mail) y si published_at se conserva.
   let portada = parsed.data.thumbnailUrl?.trim() || null;
   let antes: { status: string | null; published_at: string | null } | null = null;
+  let categoriasDeAntes: string[] = [];
   if (parsed.data.id) {
     const { data: actual } = await supabase
       .from("videos")
-      .select("bunny_video_id, status, published_at")
+      .select("bunny_video_id, status, published_at, category_slugs")
       .eq("id", parsed.data.id)
       .maybeSingle();
     if (actual) antes = { status: actual.status ?? null, published_at: actual.published_at ?? null };
+    categoriasDeAntes = (actual?.category_slugs as string[] | null) ?? [];
     if (!portada && actual?.bunny_video_id) portada = bunnyThumbnailUrl(actual.bunny_video_id);
   }
+
+  // Un slug que no existe dejaria la clase fuera de todos los filtros sin
+  // avisar. Las que ya tenia se aceptan aunque la categoria se haya borrado.
+  const { etiquetas } = await leerCategorias();
+  const desconocida = parsed.data.categorySlugs.find((c) => !(c in etiquetas) && !categoriasDeAntes.includes(c));
+  if (desconocida) redirectWithMessage("/admin/videos", "error", "Esa categoría ya no existe. Recargá la página y elegila de nuevo.");
 
   const payload = {
     ...(parsed.data.slug?.trim() ? { slug: parsed.data.slug.trim() } : {}),
@@ -259,9 +270,8 @@ export async function upsertVideoAction(formData: FormData) {
     status: parsed.data.status,
     duration_seconds: parsed.data.durationMinutes * 60,
     content_type: parsed.data.contentType,
-    // La categoria es una sola, pero la columna es un array desde el primer dia
-    // y la biblioteca filtra con `overlaps`. Se guarda como array de uno.
-    category_slugs: [parsed.data.categorySlug],
+    // Varias por clase (2026-12-10): la biblioteca filtra con `overlaps`.
+    category_slugs: parsed.data.categorySlugs,
     recommended_min_level: nivelARango(parsed.data.nivel).min,
     recommended_max_level: nivelARango(parsed.data.nivel).max,
     equipment: parsed.data.equipment,
@@ -593,7 +603,13 @@ export async function deleteProgramDayAction(formData: FormData) {
  * peligrosas se cambian por migracion, que queda versionada y revisable.
  */
 
-export async function updateProfileAdminAction(formData: FormData) {
+/**
+ * Devuelve el resultado y NO llama a revalidatePath, a proposito (2026-12-10):
+ * con revalidatePath la respuesta trae la pantalla de Alumnas entera vuelta a
+ * armar, y el boton queda en "Guardando…" hasta que termina. Asi contesta
+ * apenas guarda, y components/editar-accesos.tsx refresca la lista por detras.
+ */
+export async function updateProfileAdminAction(formData: FormData): Promise<ResultadoAccesos> {
   const { user } = await requireAdmin();
   const supabase = await createSupabaseAdminClient();
   const parsed = profileSchema.safeParse({
@@ -605,11 +621,11 @@ export async function updateProfileAdminAction(formData: FormData) {
   });
 
   if (!parsed.success) {
-    redirectWithMessage("/admin/users", "error", "Perfil invalido.");
+    return { ok: false, mensaje: "Revisá los datos: hay alguno inválido." };
   }
 
   if (parsed.data.profileId === user.id && !parsed.data.isAdmin) {
-    redirectWithMessage("/admin/users", "error", "No podes quitarte el rol admin desde esta pantalla.");
+    return { ok: false, mensaje: "No podés quitarte el rol de admin desde esta pantalla." };
   }
 
   const { error } = await supabase
@@ -623,9 +639,18 @@ export async function updateProfileAdminAction(formData: FormData) {
     .eq("id", parsed.data.profileId);
 
   if (error) {
-    redirectWithMessage("/admin/users", "error", legible(error));
+    return { ok: false, mensaje: legible(error) };
   }
 
-  refreshAdminRoutes();
-  guardadoOk("/admin/users");
+  // Si tiene un acceso gratis vigente, que el regalo diga el plan nuevo. Aparte
+  // y sin frenar: sin la migracion del acceso gratis la columna no existe.
+  if (parsed.data.membershipTier !== "none") {
+    await supabase
+      .from("profiles")
+      .update({ acceso_gratis_plan: parsed.data.membershipTier })
+      .eq("id", parsed.data.profileId)
+      .gt("acceso_gratis_hasta", new Date().toISOString());
+  }
+
+  return { ok: true, mensaje: "Guardado." };
 }

@@ -10,6 +10,12 @@ import { CLAVE_PLANES_PRIVADAS } from "@/src/features/studio/sesiones-privadas-c
 import { requireAdmin } from "@/src/features/auth/guards";
 import { createSupabaseAdminClient } from "@/src/lib/supabase/admin";
 import { escribirleALaAlumna } from "@/src/features/admin/chat-directo";
+import { crearSesionesDeSeries, esFaltaDeSeries } from "@/src/features/admin/series-privadas";
+import {
+  AVISO_FALTA_MIGRACION_SERIES, COLUMNAS_SERIE, diasElegidos, diasEnTexto, mensajeSerieAgendada, mensajeSerieEnlace, mensajeSerieTerminada,
+  type SeriePrivada,
+} from "@/src/features/studio/series-privadas-reglas";
+import { detectarProveedor, validarEnlace } from "@/src/features/studio/enlace-clase";
 import {
   AVISO_FALTA_MIGRACION_PRIVADAS, esFaltaDeTabla, mensajeAgendada, mensajeCambio, mensajeCancelada, validarAgenda,
 } from "@/src/features/studio/sesiones-privadas-reglas";
@@ -96,6 +102,35 @@ export async function agendarSesionPrivadaAction(fd: FormData) {
   if ("fallo" in v) ir(destino, "error", v.fallo);
 
   const db = createSupabaseAdminClient();
+
+  // Todas las semanas: una serie por dia elegido (tres dias = tres series, y
+  // cada una se frena por separado).
+  if (fd.get("repetir") === "semanal") {
+    const { fecha, hora } = datos(fd);
+    const dias = diasElegidos(fd.getAll("dias").map(String), fecha.trim());
+    const { data: series, error: errSerie } = await db.from("sesiones_privadas_series").insert(dias.map((dia) => ({
+      alumna_id: alumnaId,
+      dia_semana: dia,
+      hora: hora.trim(),
+      desde: fecha.trim(),
+      duracion_minutos: v.ok.duracion,
+      enlace: v.ok.enlace,
+      proveedor: v.ok.proveedor,
+      nota: v.ok.nota,
+      created_by: user.id,
+    }))).select(COLUMNAS_SERIE);
+    if (errSerie) ir(destino, "error", esFaltaDeSeries(errSerie) ? AVISO_FALTA_MIGRACION_SERIES : legible(errSerie));
+
+    let falloCrear: string | null = null;
+    try { await crearSesionesDeSeries(db, (series ?? []) as SeriePrivada[], user.id); }
+    catch (e) { falloCrear = (e as Error).message; }
+    const falloChat = await medir("agendar semanal: aviso por chat", escribirleALaAlumna(db, user.id, alumnaId, mensajeSerieAgendada(dias, hora.trim(), !!v.ok.enlace)));
+    revalidar(alumnaId);
+    if (falloCrear) ir(destino, "error", "La repetición quedó guardada, pero las sesiones van a aparecer recién mañana: " + falloCrear);
+    if (falloChat) ir(destino, "error", "Las sesiones quedaron agendadas, pero no se le pudo avisar por el chat: " + falloChat);
+    ir(destino, "success", `Listo: todos ${diasEnTexto(dias)} a las ${hora.trim()}. Le avisamos por su chat privado.`);
+  }
+
   const { error } = await db.from("sesiones_privadas").insert({
     alumna_id: alumnaId,
     starts_at: v.ok.startsAt,
@@ -178,4 +213,53 @@ export async function cancelarSesionPrivadaAction(fd: FormData) {
   revalidar(actual.alumna_id as string);
   if (fallo) ir(destino, "error", "La sesión quedó cancelada, pero no se le pudo avisar por el chat: " + fallo);
   ir(destino, "success", futura ? "Sesión cancelada. Le avisamos por su chat privado." : "Sesión cancelada.");
+}
+
+/** "Dejar de repetir": frena la serie y cancela las que todavia no pasaron. */
+export async function frenarSeriePrivadaAction(fd: FormData) {
+  const { user } = await requireAdmin();
+  const destino = volverA(fd);
+  const id = String(fd.get("id") ?? "");
+  if (!UUID.safeParse(id).success) ir(destino, "error", "No se encontró la repetición.");
+
+  const db = createSupabaseAdminClient();
+  const { data: serie, error } = await db.from("sesiones_privadas_series").update({ activa: false }).eq("id", id).eq("activa", true).select(COLUMNAS_SERIE).maybeSingle<SeriePrivada>();
+  if (error) ir(destino, "error", esFaltaDeSeries(error) ? AVISO_FALTA_MIGRACION_SERIES : legible(error));
+  if (!serie) ir(destino, "success", "Esa repetición ya estaba frenada.");
+
+  const { error: errCancelar } = await db.from("sesiones_privadas").update({ estado: "cancelada" })
+    .eq("serie_id", id).eq("estado", "agendada").gt("starts_at", new Date().toISOString());
+  if (errCancelar) ir(destino, "error", "No se va a repetir más, pero las que ya estaban agendadas hay que cancelarlas a mano: " + legible(errCancelar));
+
+  const fallo = await escribirleALaAlumna(db, user.id, serie.alumna_id, mensajeSerieTerminada(serie.dia_semana, serie.hora));
+  revalidar(serie.alumna_id);
+  if (fallo) ir(destino, "error", "No se repite más, pero no se le pudo avisar por el chat: " + fallo);
+  ir(destino, "success", "Listo: no se repite más y se cancelaron las que faltaban. Le avisamos por su chat privado.");
+}
+
+/** El enlace de Meet o Zoom para TODAS las que faltan de una serie. */
+export async function enlaceDeSeriePrivadaAction(fd: FormData) {
+  const { user } = await requireAdmin();
+  const destino = volverA(fd);
+  const id = String(fd.get("id") ?? "");
+  if (!UUID.safeParse(id).success) ir(destino, "error", "No se encontró la repetición.");
+  const texto = String(fd.get("enlace") ?? "").trim();
+  if (!texto) ir(destino, "error", "Pegá el enlace de Meet o Zoom.");
+  const v = validarEnlace(texto);
+  if ("fallo" in v) ir(destino, "error", v.fallo);
+
+  const db = createSupabaseAdminClient();
+  const cambio = { enlace: v.url, proveedor: detectarProveedor(v.url) };
+  const { data: serie, error } = await db.from("sesiones_privadas_series").update(cambio).eq("id", id).eq("activa", true).select(COLUMNAS_SERIE).maybeSingle<SeriePrivada>();
+  if (error) ir(destino, "error", esFaltaDeSeries(error) ? AVISO_FALTA_MIGRACION_SERIES : legible(error));
+  if (!serie) ir(destino, "error", "Esa repetición ya no está activa.");
+
+  const { error: errSesiones } = await db.from("sesiones_privadas").update(cambio)
+    .eq("serie_id", id).eq("estado", "agendada").gt("starts_at", new Date().toISOString());
+  if (errSesiones) ir(destino, "error", legible(errSesiones));
+
+  const fallo = await escribirleALaAlumna(db, user.id, serie.alumna_id, mensajeSerieEnlace(serie.dia_semana, serie.hora));
+  revalidar(serie.alumna_id);
+  if (fallo) ir(destino, "error", "El enlace se guardó, pero no se le pudo avisar por el chat: " + fallo);
+  ir(destino, "success", "Enlace guardado en todas las que faltan. Le avisamos por su chat privado.");
 }

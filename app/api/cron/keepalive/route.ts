@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/src/lib/supabase/admin";
 import { aplicarBajasVencidas } from "@/src/features/studio/acceso-gratis";
+import { completarSeriesPrivadas } from "@/src/features/admin/series-privadas";
 import { correosDelCron } from "@/src/features/correos/disparadores";
 
 /**
@@ -115,6 +116,10 @@ export async function GET(request: Request) {
      */
     // 05:00 UTC = 06:00 en Madrid (07:00 en verano): antes corria a las 07:00
     // UTC y el recordatorio de una clase de las 7 u 8 de la mañana llegaba tarde.
+    //
+    // Antes, las sesiones privadas semanales de las proximas 4 semanas: si hoy
+    // toca una recien creada, su recordatorio sale igual. Nunca lanza.
+    const semanales = await completarSeriesPrivadas(supabase);
     const correos = await correosDelCron(supabase);
 
     return NextResponse.json({
@@ -123,6 +128,7 @@ export async function GET(request: Request) {
       // consulta llego de verdad a la base, y no solo que la ruta respondio.
       categorias: count,
       accesoGratis,
+      semanales,
       correos,
       ms: Date.now() - empezo,
     });

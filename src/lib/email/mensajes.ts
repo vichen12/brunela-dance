@@ -120,6 +120,27 @@ export function recordatorioClaseEnVivo(datos: DatosClaseEnVivo): CorreoArmado {
   });
 }
 
+export function recordatorioSesionPrivada(datos: { nombre?: string | null; fecha: string; hora: string; conEnlace: boolean; url?: string }): CorreoArmado {
+  return armar("Hoy tenemos tu sesión privada 💗", {
+    preheader: `${datos.fecha} a las ${datos.hora}. Te espero.`,
+    etiqueta: "Sesión privada",
+    titulo: "Hoy es tu sesión privada",
+    saludo: saludo(datos.nombre),
+    parrafos: [
+      datos.conEnlace
+        ? "Te recuerdo que hoy nos vemos. El enlace para entrar ya está en tu página de Sesiones privadas."
+        : "Te recuerdo que hoy nos vemos. El enlace para entrar lo vas a encontrar en tu página de Sesiones privadas.",
+    ],
+    detalles: [
+      { etiqueta: "Fecha", valor: datos.fecha },
+      { etiqueta: "Hora", valor: datos.hora },
+    ],
+    boton: { texto: "Ver mi sesión", url: datos.url ?? `${SITIO}/dashboard/sesiones-privadas` },
+    nota: "¿No llegás? Respondé este correo y buscamos otro momento.",
+    motivo: "Recibiste este correo porque tenés una sesión privada agendada con Brunela.",
+  });
+}
+
 export function invitacionAClaseEnVivo(datos: DatosClaseEnVivo): CorreoArmado {
   return armar(`Brunela te invitó a una clase en vivo: ${datos.titulo}`, {
     preheader: `Una invitación personal para ${datos.fecha} a las ${datos.hora}.`,

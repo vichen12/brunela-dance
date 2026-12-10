@@ -15,6 +15,7 @@ export type TipoCorreo =
   | "gratis_por_vencer"
   | "gratis_terminado"
   | "recordatorio_vivo"
+  | "recordatorio_privada"
   | "invitacion_vivo"
   | "clase_nueva"
   | "volver_al_estudio"
@@ -59,6 +60,8 @@ export const claves = {
   gratisPorVencer: (alumnaId: string, hastaIso: string) => `gratis-por-vencer:${alumnaId}:${diaMadrid(hastaIso)}`,
   gratisTerminado: (alumnaId: string, hastaIso: string) => `gratis-terminado:${alumnaId}:${diaMadrid(hastaIso)}`,
   recordatorio: (reservaId: string) => `recordatorio:${reservaId}`,
+  /** Con la fecha: si Brunela la mueve a otro dia, ese dia vuelve a avisar. */
+  recordatorioPrivada: (sesionId: string, startsAtIso: string) => `recordatorio-privada:${sesionId}:${diaMadrid(startsAtIso)}`,
   invitacion: (sesionId: string, alumnaId: string) => `invitacion:${sesionId}:${alumnaId}`,
   /** Una por clase y alumna, para siempre: despublicar y volver a publicar no la repite. */
   claseNueva: (videoId: string, alumnaId: string) => `clase-nueva:${videoId}:${alumnaId}`,
