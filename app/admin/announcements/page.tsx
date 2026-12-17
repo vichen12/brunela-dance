@@ -29,7 +29,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 /** Anuncios por pagina del historial. */
-const POR_PAGINA = 10;
+const POR_PAGINA_NORMAL = 10;
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -141,6 +141,9 @@ export default async function AdminAnnouncementsPage({
   const params = (await searchParams) ?? {};
   const success = typeof params.success === "string" ? params.success : null;
   const error = typeof params.error === "string" ? params.error : null;
+  // ?todos=1: se llega tocando una cifra, y se ve la lista entera sin paginas.
+  const POR_PAGINA = params.todos === "1" ? 1000 : POR_PAGINA_NORMAL;
+  const fEstado = params.estado === "activos" || params.estado === "inactivos" ? params.estado : "";
 
   const { data } = await supabase
     .from("studio_announcements")
@@ -150,11 +153,13 @@ export default async function AdminAnnouncementsPage({
   const announcements = (data ?? []) as Announcement[];
   const active = announcements.filter((a) => a.is_active).length;
 
+  const lista = fEstado ? announcements.filter((a) => a.is_active === (fEstado === "activos")) : announcements;
+
   // Las cifras cuentan el historial entero; la lista muestra una pagina.
   const paginaPedida = Math.max(0, Math.min(1000, Math.floor(Number(params.pagina)) || 0));
-  const pagina = Math.min(paginaPedida, Math.max(1, Math.ceil(announcements.length / POR_PAGINA)) - 1);
-  const enPagina = announcements.slice(pagina * POR_PAGINA, pagina * POR_PAGINA + POR_PAGINA);
-  const hrefPagina = hrefConPagina("/admin/announcements", {});
+  const pagina = Math.min(paginaPedida, Math.max(1, Math.ceil(lista.length / POR_PAGINA)) - 1);
+  const enPagina = lista.slice(pagina * POR_PAGINA, pagina * POR_PAGINA + POR_PAGINA);
+  const hrefPagina = hrefConPagina("/admin/announcements", { estado: fEstado });
 
   return (
     <main className="an">
@@ -171,9 +176,9 @@ export default async function AdminAnnouncementsPage({
 
       {/* Stats */}
       <AdminCifras items={[
-        { value: announcements.length, label: "Total",  sub: "anuncios creados" },
-        { value: active,               label: "Activos", sub: "visibles en el studio" },
-        { value: announcements.length - active, label: "Inactivos", sub: "desactivados o vencidos" },
+        { value: announcements.length, label: "Total",  sub: "anuncios creados", href: "/admin/announcements?todos=1#historial", activa: params.todos === "1" && !fEstado },
+        { value: active,               label: "Activos", sub: "visibles en el estudio", href: "/admin/announcements?estado=activos&todos=1#historial", activa: fEstado === "activos" },
+        { value: announcements.length - active, label: "Inactivos", sub: "desactivados o vencidos", href: "/admin/announcements?estado=inactivos&todos=1#historial", activa: fEstado === "inactivos" },
       ]} />
 
       {/* Create form */}
@@ -231,17 +236,17 @@ export default async function AdminAnnouncementsPage({
       </section>
 
       {/* Announcement list */}
-      <section id="historial">
-        <h2 className="an-h2 an-h2--lista">Historial <span>{announcements.length}</span></h2>
-        {announcements.length === 0 ? (
+      <section id="historial" className="ad-ancla">
+        <h2 className="an-h2 an-h2--lista">{fEstado === "activos" ? "Activos" : fEstado === "inactivos" ? "Inactivos" : "Historial"} <span>{lista.length}</span></h2>
+        {lista.length === 0 ? (
           <div className="an-vacio">
             <div className="an-vacio-burbujas" aria-hidden="true">
               <span><Bell size={20} strokeWidth={2.2} /></span>
               <span><Megaphone size={24} strokeWidth={2.2} /></span>
               <span><Heart size={20} strokeWidth={2.2} /></span>
             </div>
-            <p className="an-vacio-titulo">Todavía no hay anuncios.</p>
-            <p className="an-vacio-txt">No hay anuncios. Crea el primero arriba.</p>
+            <p className="an-vacio-titulo">{fEstado ? "No hay ninguno acá." : "Todavía no hay anuncios."}</p>
+            <p className="an-vacio-txt">{fEstado ? "Tocá «Total» para ver todos." : "Creá el primero arriba."}</p>
           </div>
         ) : (
           <ul className="an-lista">
@@ -293,7 +298,7 @@ export default async function AdminAnnouncementsPage({
             })}
           </ul>
         )}
-        <Paginacion pagina={pagina} total={announcements.length} porPagina={POR_PAGINA} href={(n) => hrefPagina(n) + "#historial"} />
+        <Paginacion pagina={pagina} total={lista.length} porPagina={POR_PAGINA} href={(n) => hrefPagina(n) + "#historial"} />
       </section>
     </main>
   );

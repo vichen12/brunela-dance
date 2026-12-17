@@ -120,6 +120,23 @@ export function recordatorioClaseEnVivo(datos: DatosClaseEnVivo): CorreoArmado {
   });
 }
 
+export function recordatorioOnboarding(datos: { nombre?: string | null; url: string; urlBaja?: string | null }): CorreoArmado {
+  return armar("Te falta un paso para empezar 💗", {
+    preheader: "Son dos minutos: contame tu nivel y qué querés trabajar.",
+    etiqueta: "Tu cuenta",
+    titulo: "Te falta un paso para entrar al estudio",
+    saludo: saludo(datos.nombre),
+    parrafos: [
+      "Vi que creaste tu cuenta pero no llegaste a completar tus datos. Son **dos minutos**: me contás tu nivel y qué querés trabajar, y seguís.",
+      "Con eso te puedo acompañar mejor desde la primera clase.",
+    ],
+    boton: { texto: "Completar mis datos", url: datos.url },
+    nota: "¿No te acordás la contraseña? En la pantalla de ingreso tocá «Olvidé mi contraseña». Y si algo no te funciona, respondé este correo y te ayudo.",
+    motivo: MOTIVO_CUENTA,
+    ...(datos.urlBaja ? { baja: { texto: "No quiero recibir más correos como este", url: datos.urlBaja } } : {}),
+  });
+}
+
 export function recordatorioSesionPrivada(datos: { nombre?: string | null; fecha: string; hora: string; conEnlace: boolean; url?: string }): CorreoArmado {
   return armar("Hoy tenemos tu sesión privada 💗", {
     preheader: `${datos.fecha} a las ${datos.hora}. Te espero.`,

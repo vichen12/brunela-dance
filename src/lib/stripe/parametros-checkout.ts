@@ -60,6 +60,37 @@ export const TEXTO_LEGAL_PACK =
   "Al pagar aceptás las Condiciones de contratación (bruneladance.com/legal/condiciones). " +
   "Pedís acceso inmediato a las clases del pack y reconocés que, una vez empezado, perdés el derecho de desistimiento de 14 días.";
 
+/**
+ * LA CASILLA (2026-12-17): Stripe la muestra SIN marcar y no deja pagar hasta
+ * que se marca. La aceptacion queda guardada en cada pago de Stripe
+ * (session.consent.terms_of_service), con fecha.
+ *
+ * ⚠️ Stripe exige tener cargada la direccion de las condiciones en su panel
+ *    (Configuracion -> Datos publicos). Sin eso rechaza la sesion entera:
+ *    crearSesionDePago (crear-checkout.ts) reintenta sin la casilla, para que
+ *    un dato del panel no impida cobrar.
+ *
+ * Tiene que coincidir con los puntos 3 y 9 de app/legal/condiciones/page.tsx.
+ */
+export const TEXTO_CASILLA =
+  "Leí y acepto las [Condiciones de contratación](https://bruneladance.com/legal/condiciones). " +
+  "Entiendo que las clases son solo para mi uso personal: no puedo compartir mi cuenta ni descargar, grabar, copiar, publicar, vender o pasarle los videos a otra persona.";
+
+const CASILLA = {
+  consent_collection: { terms_of_service: "required" },
+} satisfies Stripe.Checkout.SessionCreateParams;
+
+/** Los mismos parametros sin la casilla. El texto junto al boton se mantiene. */
+export function sinCasilla(p: Stripe.Checkout.SessionCreateParams): Stripe.Checkout.SessionCreateParams {
+  const { consent_collection: _casilla, custom_text, ...resto } = p;
+  return { ...resto, custom_text: { submit: custom_text?.submit } };
+}
+
+/** ¿Stripe rechazo la sesion porque falta la direccion de las condiciones? */
+export function faltanCondicionesEnStripe(e: unknown) {
+  return /terms of service/i.test(e instanceof Error ? e.message : "");
+}
+
 export function parametrosCheckoutSuscripcion(a: {
   userId: string;
   tier: "corps_de_ballet" | "solista" | "principal";
@@ -83,7 +114,11 @@ export function parametrosCheckoutSuscripcion(a: {
     success_url: a.destinos.successUrl,
     cancel_url: a.destinos.cancelUrl,
     allow_promotion_codes: true,
-    custom_text: { submit: { message: a.trialDays > 0 ? TEXTO_LEGAL_SUSCRIPCION : TEXTO_LEGAL_SUSCRIPCION_SIN_PRUEBA } },
+    ...CASILLA,
+    custom_text: {
+      submit: { message: a.trialDays > 0 ? TEXTO_LEGAL_SUSCRIPCION : TEXTO_LEGAL_SUSCRIPCION_SIN_PRUEBA },
+      terms_of_service_acceptance: { message: TEXTO_CASILLA },
+    },
   };
 }
 
@@ -118,6 +153,10 @@ export function parametrosCheckoutPack(a: {
     },
     success_url: a.destinos.successUrl,
     cancel_url: a.destinos.cancelUrl,
-    custom_text: { submit: { message: TEXTO_LEGAL_PACK } },
+    ...CASILLA,
+    custom_text: {
+      submit: { message: TEXTO_LEGAL_PACK },
+      terms_of_service_acceptance: { message: TEXTO_CASILLA },
+    },
   };
 }

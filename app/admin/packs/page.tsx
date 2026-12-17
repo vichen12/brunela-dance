@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AlertTriangle, CreditCard, Euro, Home, ListChecks, Mail, PlayCircle, Plus, Rocket, ShoppingBag, Star, Zap } from "lucide-react";
+import { AbrirFicha } from "@/components/abrir-ficha";
 import { AdminAviso, AdminBoton, AdminCabecera, AdminCifras, AdminGuia, AdminNueva } from "@/components/admin-ui";
 import { requireAdmin } from "@/src/features/auth/guards";
 import { BotonEnviar } from "@/components/boton-enviar";
@@ -29,7 +30,7 @@ export const maxDuration = 60;
  */
 
 /** Packs por pagina del listado. */
-const POR_PAGINA = 10;
+const POR_PAGINA_NORMAL = 10;
 
 /** Un interruptor que es un formulario de una linea. */
 function Toggle({ id, campo, valor, activo, inactivo, icono }: {
@@ -159,14 +160,21 @@ export default async function AdminPacksPage({
   ));
 
   const abrirNueva = params.nueva === "1";
+  // ?todos=1: se llega tocando una cifra, y se ve la lista entera sin paginas.
+  const POR_PAGINA = params.todos === "1" ? 1000 : POR_PAGINA_NORMAL;
+  const fVer = ["publicados", "portada", "vendidos"].includes(String(params.ver)) ? String(params.ver) : "";
   const modo = modoEsLive ? "producción" : "prueba";
   const publicados = packs.filter((p) => p.is_published).length;
   const enPortada = packs.filter((p) => p.show_on_landing).length;
   const vendidos = packs.reduce((a, p) => a + p.compras, 0);
+  const lista = packs.filter((p) =>
+    fVer === "publicados" ? p.is_published : fVer === "portada" ? p.show_on_landing : fVer === "vendidos" ? p.compras > 0 : true
+  );
+  if (fVer === "vendidos") lista.sort((a, b) => b.compras - a.compras);
   // Las cifras de arriba cuentan TODOS los packs; la grilla, solo la pagina.
   const paginaPedida = Math.max(0, Math.min(1000, Math.floor(Number(params.pagina)) || 0));
-  const pagina = Math.min(paginaPedida, Math.max(1, Math.ceil(packs.length / POR_PAGINA)) - 1);
-  const enPagina = packs.slice(pagina * POR_PAGINA, pagina * POR_PAGINA + POR_PAGINA);
+  const pagina = Math.min(paginaPedida, Math.max(1, Math.ceil(lista.length / POR_PAGINA)) - 1);
+  const enPagina = lista.slice(pagina * POR_PAGINA, pagina * POR_PAGINA + POR_PAGINA);
   const euros = (c: number) => (c / 100).toLocaleString("es-ES", { minimumFractionDigits: c % 100 === 0 ? 0 : 2 });
 
   const formNuevo = (
@@ -243,17 +251,18 @@ export default async function AdminPacksPage({
       ) : (
         <>
           <AdminCifras items={[
-            { label: "Packs", value: packs.length, sub: "creados" },
-            { label: "Publicados", value: publicados, sub: "a la venta" },
-            { label: "En la portada", value: enPortada, sub: "los ve quien no tiene cuenta" },
-            { label: "Vendidos", value: vendidos, sub: "en total" },
+            { label: "Packs", value: packs.length, sub: "creados", href: "/admin/packs?todos=1#lista", activa: params.todos === "1" && !fVer },
+            { label: "Publicados", value: publicados, sub: "a la venta", href: "/admin/packs?ver=publicados&todos=1#lista", activa: fVer === "publicados" },
+            { label: "En la portada", value: enPortada, sub: "los ve quien no tiene cuenta", href: "/admin/packs?ver=portada&todos=1#lista", activa: fVer === "portada" },
+            { label: "Vendidos", value: vendidos, sub: "en total", href: "/admin/packs?ver=vendidos&todos=1#lista", activa: fVer === "vendidos" },
           ]} />
 
           <AdminNueva abierto={abrirNueva} titulo="Crear un pack" sub="Nombre y precio. Las clases van después.">
             {formNuevo}
           </AdminNueva>
 
-          <ul className="pk-grilla">
+          {lista.length === 0 && <div className="ad-vacio"><p className="ad-vacio-titulo">No hay ningún pack acá.</p><AdminBoton href="/admin/packs">Ver todos</AdminBoton></div>}
+          <ul className="pk-grilla ad-ancla" id="lista">
             {enPagina.map((p) => {
               // ⚠️ Se mira el price del MODO ACTIVO, no "alguno de los dos".
               //    Con solo el de prueba, en produccion la alumna ve el pack y
@@ -263,6 +272,7 @@ export default async function AdminPacksPage({
               return (
                 <li key={p.id} className={"pk-card" + (p.is_published ? "" : " es-borrador")}>
                   <div className="pk-portada">
+                    <AbrirFicha objetivo={`editar-${p.id}`} etiqueta={`Abrir ${p.name_i18n?.es ?? p.slug}`} />
                     {p.cover_image_url && <img src={p.cover_image_url} alt="" />}
                     <span className="pk-precio-grande">
                       {p.oferta?.vigente && <s className="pk-precio-antes">{euros(p.price_cents)}</s>}
@@ -277,7 +287,7 @@ export default async function AdminPacksPage({
                       {p.oferta?.vigente && <span className="pk-tag pk-tag--oferta"><Zap size={12} strokeWidth={2.4} aria-hidden="true" /> En oferta hasta el {finDeOferta(p.oferta.hastaLocal)}</span>}
                       {p.planesQuePuedenComprar && <span className="pk-tag pk-tag--solo">Solo {planesDeCompraEnTexto(p.planesQuePuedenComprar)}</span>}
                     </div>
-                    <h2 className="pk-titulo">{p.name_i18n?.es ?? p.slug}</h2>
+                    <h2 className="pk-titulo"><AbrirFicha objetivo={`editar-${p.id}`} etiqueta={`Abrir ${p.name_i18n?.es ?? p.slug}`}>{p.name_i18n?.es ?? p.slug}</AbrirFicha></h2>
                     <ul className="pk-datos">
                       <li><PlayCircle size={14} strokeWidth={2} aria-hidden="true" /> {p.clases.length === 1 ? "1 clase" : `${p.clases.length} clases`}</li>
                       <li><ShoppingBag size={14} strokeWidth={2} aria-hidden="true" /> {p.compras === 1 ? "1 vendido" : `${p.compras} vendidos`}</li>
@@ -323,7 +333,7 @@ export default async function AdminPacksPage({
               );
             })}
           </ul>
-          <Paginacion pagina={pagina} total={packs.length} porPagina={POR_PAGINA} href={hrefConPagina("/admin/packs", {})} />
+          <Paginacion pagina={pagina} total={lista.length} porPagina={POR_PAGINA} href={hrefConPagina("/admin/packs", { ver: fVer })} />
         </>
       )}
     </main>

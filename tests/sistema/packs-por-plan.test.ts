@@ -96,7 +96,7 @@ describe("crearCheckoutDePack impone la regla", () => {
   it("la comprobacion va despues de 'ya lo tiene' y antes de crear la sesion de Stripe", () => {
     const ya = pack.indexOf('"Ya tenés este pack."');
     const regla = pack.indexOf("puedeComprarPack(");
-    const stripe = pack.indexOf("stripe.checkout.sessions.create");
+    const stripe = pack.indexOf("crearSesionDePago(stripe");
     expect(ya).toBeGreaterThan(0);
     expect(regla).toBeGreaterThan(ya);
     expect(stripe).toBeGreaterThan(regla);

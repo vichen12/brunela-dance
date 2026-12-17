@@ -315,9 +315,7 @@ export async function upsertVideoAction(formData: FormData) {
     const aviso = await prepararAvisoDeClaseNueva(supabase, result.data.id);
     if (aviso) after(aviso.mandar);
   }
-
-  refreshAdminRoutes();
-  guardadoOk("/admin/videos");
+  // Sin revalidatePath: la lista la refresca el panel (components/usar-refrescar.ts).
 }
 
 /**

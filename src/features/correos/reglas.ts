@@ -16,6 +16,7 @@ export type TipoCorreo =
   | "gratis_terminado"
   | "recordatorio_vivo"
   | "recordatorio_privada"
+  | "recordatorio_onboarding"
   | "invitacion_vivo"
   | "clase_nueva"
   | "volver_al_estudio"
@@ -56,6 +57,8 @@ export function diaMadrid(iso: string) {
 }
 
 export const claves = {
+  /** `paso` = 1 o 2 (cron) o el dia en Madrid (boton del panel: una por dia). */
+  onboarding: (alumnaId: string, paso: string) => `onboarding:${alumnaId}:${paso}`,
   bienvenida: (alumnaId: string) => `bienvenida:${alumnaId}`,
   gratisPorVencer: (alumnaId: string, hastaIso: string) => `gratis-por-vencer:${alumnaId}:${diaMadrid(hastaIso)}`,
   gratisTerminado: (alumnaId: string, hastaIso: string) => `gratis-terminado:${alumnaId}:${diaMadrid(hastaIso)}`,
@@ -98,6 +101,23 @@ export function diasParaAvisoPorVencer(hastaIso: string, ahora = Date.now()): nu
 export function tocaAvisoTerminado(hastaIso: string, ahora = Date.now()) {
   const fin = Date.parse(hastaIso);
   return fin <= ahora && fin > ahora - DIAS_VENTANA_TERMINADO * 86400000;
+}
+
+// ─── Onboarding sin terminar ───────────────────────────────────────────────
+
+/** Agrega el tipo 'recordatorio_onboarding' a correos_enviados. */
+export const MIGRACION_ONBOARDING = "20261217_recordatorio_onboarding.sql";
+/** A partir de aca ya no se insiste: es una cuenta abandonada. */
+export const DIAS_MAXIMO_ONBOARDING = 60;
+
+/**
+ * Que recordatorio toca: el 1 a los 2 dias de crear la cuenta, el 2 a los 9.
+ * null = ninguno. Como mucho dos, y quien ya pasaba los 9 recibe solo el 2.
+ */
+export function pasoOnboarding(creadaIso: string, ahora = Date.now()): "1" | "2" | null {
+  const dias = (ahora - Date.parse(creadaIso)) / 86400000;
+  if (!(dias >= 2) || dias > DIAS_MAXIMO_ONBOARDING) return null;
+  return dias >= 9 ? "2" : "1";
 }
 
 // ─── Clases en vivo ────────────────────────────────────────────────────────

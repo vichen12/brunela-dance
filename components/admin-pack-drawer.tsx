@@ -331,7 +331,7 @@ export function EditarPack({ pack, elegibles }: { pack: PackAdmin; elegibles: Cl
 
   return (
     <>
-      <button type="button" onClick={() => setAbierto(true)} className="ad-editar">
+      <button type="button" id={`editar-${pack.id}`} onClick={() => setAbierto(true)} className="ad-editar">
         <Pencil size={14} strokeWidth={2} aria-hidden="true" /> Editar y clases
       </button>
 

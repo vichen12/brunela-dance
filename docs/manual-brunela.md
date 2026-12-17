@@ -20,6 +20,10 @@ cualquier sección. Todo lo tuyo está bajo el mismo menú.
 8. [Quién puede escribirte](#8-quién-puede-escribirte)
 9. [Códigos de descuento](#9-códigos-de-descuento)
 10. [Lo que no conviene tocar](#10-lo-que-no-conviene-tocar)
+11. [Novedades](#11-novedades)
+12. [Sesiones privadas que se repiten](#12-sesiones-privadas-que-se-repiten)
+13. [Recordatorios y mails a una alumna](#13-recordatorios-y-mails-a-una-alumna)
+14. [Tocar los números y las fotos](#14-tocar-los-números-y-las-fotos)
 
 ---
 
@@ -77,9 +81,11 @@ Las categorías son cómo se agrupan las clases: Ballet, Pilates, Stretching…
 - **Editar una:** tocá *Editar* en su fila.
 - **Ocultarla sin borrarla:** desmarcá **activa**. Deja de mostrarse pero no se
   pierde nada.
+- **Usarla:** aparece sola al subir o editar una clase. Cada clase puede tener
+  **varias**: se tildan todas las que quieras.
 
-> **Una categoría no borra las clases que tenía.** Si la sacás, esas clases
-> quedan sin categoría y hay que reasignarlas a mano.
+> **Una categoría que alguna clase usa no se puede borrar.** Primero sacásela a
+> esas clases, o apagala.
 
 ---
 
@@ -335,6 +341,60 @@ se puede deshacer. Si querés que pierda acceso, cambiale el plan a *sin plan*.
 
 **Borrar una clase que está dentro de un programa.** El programa queda con un
 día roto. Mejor **despublicarla**.
+
+---
+
+## 11. Novedades
+
+**Dónde:** menú → **Novedades**.
+
+Es la sección «Novedades» que ven las alumnas al entrar. Se arma sola con las
+clases, planes de trabajo y packs que publicás.
+
+- **Cuántos días es novedad:** pasado ese tiempo, desaparece sola. Viene en 30.
+- **Qué se muestra:** clases, planes de trabajo, packs, o lo que elijas.
+- **Título de la sección** y **Mostrar Novedades**, para cambiarle el nombre o
+  apagarla.
+- **Ocultar** una en particular: botón *Ocultar* en la lista. No la borra ni la
+  despublica.
+
+---
+
+## 12. Sesiones privadas que se repiten
+
+**Dónde:** menú → **Sesiones privadas** → *Agendar* (o la ficha de la alumna).
+
+1. Elegí alumna, día, hora y, si lo tenés, el enlace.
+2. Prendé **Repetir todas las semanas** y, si va más de un día a la misma hora,
+   tildá los otros días. Si otro día es a otra hora, agendalo aparte.
+3. Tocá *Agendar sesión*.
+
+A ella le llega un aviso por chat, y **un correo la mañana de cada sesión**.
+Para mover o cancelar una sola, editala en *Próximas*. Para cortar todas:
+*Todas las semanas* → **Dejar de repetir**.
+
+---
+
+## 13. Recordatorios y mails a una alumna
+
+**Dónde:** menú → **Alumnas**.
+
+- **No completó el onboarding:** le llega un mail solo a los 2 días y otro a los
+  9. Si querés mandárselo ya, tocá **Recordarle** en su fila (uno por día).
+- **Invitar a volver a una sola:** tocá la tarjeta *Sin plan* y usá el botón
+  **Invitar** de esa alumna.
+
+---
+
+## 14. Tocar los números y las fotos
+
+En Clases, Planes de trabajo, Packs, Documentos, Anuncios, Sesiones en vivo,
+Referidos y Alumnas:
+
+- **Tocá un número de arriba** (por ejemplo «Borradores 1») y ves justo eso, la
+  lista completa sin páginas.
+- **Tocá la foto o el título** de una clase, un pack o un plan y se abre para
+  editar. En Alumnas, el nombre abre su ficha.
 
 ---
 

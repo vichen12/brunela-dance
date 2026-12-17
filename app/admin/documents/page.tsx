@@ -11,6 +11,7 @@ import { AdminDocumentUpload } from "@/components/admin-document-upload";
 import { AdminAviso, AdminBoton, AdminCabecera, AdminCifras, AdminNueva, AdminGuia, AdminVacio } from "@/components/admin-ui";
 import { AdminBuscador } from "@/components/admin-buscador";
 import { Paginacion, hrefConPagina } from "@/components/paginacion";
+import { AbrirFicha } from "@/components/abrir-ficha";
 import { leerCategorias } from "@/src/lib/categorias";
 import type { Opcion } from "@/src/features/studio/catalogo-clases";
 
@@ -55,7 +56,7 @@ const PLAN_CORTO: Record<string, string> = {
 };
 
 /** Documentos por pagina del listado. */
-const POR_PAGINA = 10;
+const POR_PAGINA_NORMAL = 10;
 
 function peso(kb: number | null) {
   if (!kb) return null;
@@ -165,6 +166,8 @@ export default async function AdminDocumentsPage({ searchParams }: { searchParam
   const params = (await searchParams) ?? {};
   const success = typeof params.success === "string" ? params.success : null;
   const error = typeof params.error === "string" ? params.error : null;
+  // ?todos=1: se llega tocando una cifra, y se ve la lista entera sin paginas.
+  const POR_PAGINA = params.todos === "1" ? 1000 : POR_PAGINA_NORMAL;
   const abrirNueva = params.nueva === "1";
 
   const [{ data }, { data: clasesData }] = await Promise.all([
@@ -189,13 +192,17 @@ export default async function AdminDocumentsPage({ searchParams }: { searchParam
   const q = uno(params.q).trim();
   const fPlan = uno(params.plan);
   const fCategoria = uno(params.categoria);
+  const fEstado = ["publicados", "borradores"].includes(uno(params.estado)) ? uno(params.estado) : "";
+  const porPeso = params.orden === "peso";
   const qMin = q.toLocaleLowerCase("es");
   const filtrados = docs.filter((d) =>
     (!qMin || d.title.toLocaleLowerCase("es").includes(qMin) || (d.description ?? "").toLocaleLowerCase("es").includes(qMin)) &&
     (!fPlan || d.membership_tier_required === fPlan) &&
+    (!fEstado || d.is_published === (fEstado === "publicados")) &&
     (!fCategoria || (fCategoria === "-" ? !d.category_slug : d.category_slug === fCategoria))
   );
-  const hayFiltro = Boolean(q || fPlan || fCategoria);
+  if (porPeso) filtrados.sort((a, b) => (b.file_size_kb ?? 0) - (a.file_size_kb ?? 0));
+  const hayFiltro = Boolean(q || fPlan || fCategoria || fEstado);
   const paginaPedida = Math.max(0, Math.min(1000, Math.floor(Number(params.pagina)) || 0));
   const totalPaginas = Math.max(1, Math.ceil(filtrados.length / POR_PAGINA));
   const pagina = Math.min(paginaPedida, totalPaginas - 1);
@@ -272,10 +279,10 @@ export default async function AdminDocumentsPage({ searchParams }: { searchParam
       ) : (
         <>
       <AdminCifras items={[
-        { label: "Documentos", value: docs.length, sub: "en total" },
-        { label: "Publicados", value: publicados, sub: "visibles para las alumnas" },
-        { label: "Borradores", value: docs.length - publicados, sub: "guardados sin publicar" },
-        { label: "Espacio", value: peso(pesoTotal) ?? "0 KB", sub: "ocupado por los archivos" },
+        { label: "Documentos", value: docs.length, sub: "en total", href: "/admin/documents?todos=1#lista", activa: params.todos === "1" && !fEstado && !porPeso },
+        { label: "Publicados", value: publicados, sub: "visibles para las alumnas", href: "/admin/documents?estado=publicados&todos=1#lista", activa: fEstado === "publicados" },
+        { label: "Borradores", value: docs.length - publicados, sub: "guardados sin publicar", href: "/admin/documents?estado=borradores&todos=1#lista", activa: fEstado === "borradores" },
+        { label: "Espacio", value: peso(pesoTotal) ?? "0 KB", sub: "tocá para ver los más pesados", href: "/admin/documents?orden=peso&todos=1#lista", activa: porPeso },
       ]} />
 
       <AdminNueva abierto={abrirNueva} titulo="Subir un documento" sub="Archivo, quién lo ve y, si querés, a qué clase o categoría va atado">
@@ -288,6 +295,7 @@ export default async function AdminDocumentsPage({ searchParams }: { searchParam
         </form>
       </AdminNueva>
 
+      <div id="lista" className="ad-ancla" />
       <AdminBuscador
         action="/admin/documents"
         q={q}
@@ -295,6 +303,7 @@ export default async function AdminDocumentsPage({ searchParams }: { searchParam
         total={docs.length}
         mostrando={filtrados.length}
         filtros={[
+          { name: "estado", valor: fEstado, etiqueta: "Estado", opciones: [{ key: "", label: "Cualquier estado" }, { key: "publicados", label: "Publicados" }, { key: "borradores", label: "Borradores" }] },
           { name: "plan", valor: fPlan, etiqueta: "Plan", opciones: [{ key: "", label: "Cualquier plan" }, ...PLANES.map((p) => ({ key: p.value, label: p.label }))] },
           { name: "categoria", valor: fCategoria, etiqueta: "Categoría", opciones: opcionesCategoriaFiltro },
         ]}
@@ -321,7 +330,7 @@ export default async function AdminDocumentsPage({ searchParams }: { searchParam
                       </span>
                       <span className="doc-tipo">{TIPO_LABEL[doc.file_type] ?? doc.file_type}{peso(doc.file_size_kb) ? ` · ${peso(doc.file_size_kb)}` : ""}</span>
                     </div>
-                    <h2 className="doc-titulo">{doc.title}</h2>
+                    <h2 className="doc-titulo"><AbrirFicha objetivo={`editar-${doc.id}`} etiqueta={`Abrir ${doc.title}`}>{doc.title}</AbrirFicha></h2>
                     {doc.description && <p className="doc-desc">{doc.description}</p>}
                     <ul className="doc-datos">
                       <li><Users size={14} strokeWidth={2} aria-hidden="true" /> {PLAN_CORTO[doc.membership_tier_required] ?? doc.membership_tier_required}</li>
@@ -331,7 +340,7 @@ export default async function AdminDocumentsPage({ searchParams }: { searchParam
                   </div>
                 </div>
 
-                <details className="doc-editar">
+                <details className="doc-editar" id={`editar-${doc.id}`}>
                   <summary>
                     <Pencil size={14} strokeWidth={2} aria-hidden="true" /> Editar
                     <ChevronDown size={15} strokeWidth={2} className="ad-flecha" aria-hidden="true" />
@@ -357,7 +366,7 @@ export default async function AdminDocumentsPage({ searchParams }: { searchParam
           })}
         </ul>
       )}
-      <Paginacion pagina={pagina} total={filtrados.length} porPagina={POR_PAGINA} href={hrefConPagina("/admin/documents", { q, plan: fPlan, categoria: fCategoria })} />
+      <Paginacion pagina={pagina} total={filtrados.length} porPagina={POR_PAGINA} href={hrefConPagina("/admin/documents", { q, estado: fEstado, plan: fPlan, categoria: fCategoria })} />
         </>
       )}
     </main>

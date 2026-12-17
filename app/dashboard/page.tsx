@@ -320,7 +320,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
   // Los anuncios van en su propia seccion, NO mezclados con las novedades
   // (pedido 2026-11-11). El aviso de un pack no se repite: el pack ya sale en
   // Novedades como "Pack nuevo".
-  const novedades = await getNovedades([]).catch(() => []);
+  const novedades = await getNovedades([]).catch(() => ({ titulo: "Novedades", novedades: [] }));
   const anunciosDeBrunela = announcements.filter((a) => !(a.title ?? "").startsWith(PREFIJO_ANUNCIO_DE_PACK));
 
   // Solo las que todavia no pasaron y siguen publicadas. Se filtra y ordena en
@@ -400,7 +400,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
           </section>
         )}
 
-        <Novedades novedades={novedades} />
+        <Novedades {...novedades} />
 
         {/* Su proxima sesion privada (plan Principal), con "Unirse" desde 15 min antes. */}
         {privadaProxima && <TarjetaSesionPrivada s={privadaProxima} ahora={ahoraMs} verTodas />}

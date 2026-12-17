@@ -7,6 +7,7 @@ import { Check, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { deleteVideoAction, upsertVideoAction } from "@/src/features/admin/actions";
+import { useRefrescar } from "@/components/usar-refrescar";
 import { BotonEnviar } from "@/components/boton-enviar";
 import { AdminDrawer, BloqueAvanzado, botonBorrar, botonPrincipal, campoSuave, etiquetaSuave } from "@/components/admin-drawer";
 import { SelectorMultiple } from "@/components/selector-multiple";
@@ -337,6 +338,7 @@ export function EditarClase({
 }) {
   const [abierto, setAbierto] = useState(abrirAlInicio);
   const [guardado, setGuardado] = useState(false);
+  const refrescar = useRefrescar();
 
   // El aviso se borra solo. Un cartel que se queda obliga a cerrarlo a mano
   // por algo que ya salio bien.
@@ -348,7 +350,7 @@ export function EditarClase({
 
   return (
     <>
-      <button type="button" onClick={() => setAbierto(true)} className="acl-editar">
+      <button type="button" id={`editar-${video.id}`} onClick={() => setAbierto(true)} className="acl-editar">
         <Pencil size={14} strokeWidth={2} aria-hidden="true" /> Editar
       </button>
 
@@ -370,7 +372,7 @@ export function EditarClase({
           materiales={materiales}
           categorias={categorias}
           etiquetasCategoria={etiquetasCategoria}
-          onGuardado={() => { setAbierto(false); setGuardado(true); }}
+          onGuardado={() => { setAbierto(false); setGuardado(true); refrescar(); }}
         />
       </AdminDrawer>
     </>

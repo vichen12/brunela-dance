@@ -46,7 +46,7 @@ const CUANDO_LIVE = [
   { key: "todas", label: "Todas" },
 ];
 
-const POR_PAGINA = 8;
+const POR_PAGINA_NORMAL = 8;
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -93,6 +93,8 @@ export default async function AdminLivePage({
   const params = (await searchParams) ?? {};
   const success = typeof params.success === "string" ? params.success : null;
   const error = typeof params.error === "string" ? params.error : null;
+  // ?todos=1: se llega tocando una cifra, y se ve la lista entera sin paginas.
+  const POR_PAGINA = params.todos === "1" ? 1000 : POR_PAGINA_NORMAL;
 
   // Las tres son independientes: encadenadas costaban tres viajes seguidos a
   // Supabase (~250 ms cada uno). En paralelo cuestan uno.
@@ -273,9 +275,9 @@ export default async function AdminLivePage({
 
       {/* Stats row */}
       <AdminCifras items={[
-        { value: total,     label: "Sesiones totales", sub: "en el sistema" },
-        { value: scheduled, label: "Publicadas",        sub: "visibles a alumnas" },
-        { value: upcoming + privadas.length, label: "Próximas", sub: privadas.length ? `${privadas.length} ${privadas.length === 1 ? "es privada" : "son privadas"}` : "pendientes de dar" },
+        { value: total,     label: "Sesiones totales", sub: "en el sistema", href: "/admin/live?cuando=todas&todos=1#sesiones", activa: fCuando === "todas" && !fEstado },
+        { value: scheduled, label: "Publicadas",        sub: "visibles a alumnas", href: "/admin/live?cuando=todas&estado=scheduled&todos=1#sesiones", activa: fCuando === "todas" && fEstado === "scheduled" },
+        { value: upcoming + privadas.length, label: "Próximas", sub: privadas.length ? `${privadas.length} ${privadas.length === 1 ? "es privada" : "son privadas"}` : "pendientes de dar", href: "/admin/live?todos=1#sesiones", activa: params.todos === "1" && !fCuando && !fEstado },
       ]} />
 
       {privadas.length > 0 && (
@@ -300,7 +302,7 @@ export default async function AdminLivePage({
       </AdminNueva>
 
       {/* Session list */}
-      <section id="sesiones" className="lv-seccion">
+      <section id="sesiones" className="lv-seccion ad-ancla">
         <h2 className="lv-h2">Sesiones <span>{coinciden}</span></h2>
         <AdminBuscador
           action="/admin/live"

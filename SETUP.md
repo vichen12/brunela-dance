@@ -119,6 +119,8 @@ no es el que devuelve `ls`:
 48. 20261210_sesiones_privadas_recurrentes.sql <-- DESPUES de la 35 y la 46 (vuelve a cambiar el CHECK
                                                de tipo de correos_enviados: lista de la 46 +
                                                'recordatorio_privada'). Tabla nueva con RLS
+49. 20261217_recordatorio_onboarding.sql   <-- DESPUES de la 48 (vuelve a cambiar el CHECK
+                                               de tipo de correos_enviados). No redefine nada
 ```
 
 > **La 40 (volver al estudio) se puede correr sola, despues de la 38.** Sin

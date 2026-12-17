@@ -14,8 +14,10 @@ import {
 import {
   destinosPackPorDefecto,
   destinosSuscripcionPorDefecto,
+  faltanCondicionesEnStripe,
   parametrosCheckoutPack,
   parametrosCheckoutSuscripcion,
+  sinCasilla,
   type Destinos,
 } from "@/src/lib/stripe/parametros-checkout";
 import {
@@ -85,6 +87,17 @@ async function clienteDeStripe(stripe: Stripe, admin: SupabaseClient, user: Quie
     customerId = customer.id;
   }
   return customerId;
+}
+
+/** Crea la sesion con la casilla de condiciones; sin ella solo si Stripe no la puede mostrar. */
+async function crearSesionDePago(stripe: Stripe, p: Stripe.Checkout.SessionCreateParams) {
+  try {
+    return await stripe.checkout.sessions.create(p);
+  } catch (e) {
+    if (!faltanCondicionesEnStripe(e)) throw e;
+    console.error("[checkout] SIN CASILLA DE CONDICIONES: falta cargar https://bruneladance.com/legal/condiciones en Stripe (Configuracion -> Datos publicos -> Condiciones del servicio).");
+    return stripe.checkout.sessions.create(sinCasilla(p));
+  }
 }
 
 /**
@@ -165,7 +178,7 @@ export async function crearCheckoutDeSuscripcion(a: {
   }
   const yaTuvoPrueba = (anteriores ?? 0) > 0;
 
-  const session = await stripe.checkout.sessions.create(
+  const session = await crearSesionDePago(stripe, 
     parametrosCheckoutSuscripcion({
       userId: a.user.id,
       tier: a.tier,
@@ -322,7 +335,7 @@ export async function crearCheckoutDePack(a: {
     }
   }
 
-  const session = await stripe.checkout.sessions.create(
+  const session = await crearSesionDePago(stripe, 
     parametrosCheckoutPack({
       cupon,
       // Con oferta, el pago abierto se cierra cuando la oferta termina (Stripe

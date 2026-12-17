@@ -10,8 +10,9 @@ export const dynamic = "force-dynamic";
  * El premio (un mes gratis para la que invita, cuando la amiga paga por
  * primera vez) lo da solo el webhook: aca solo se mira.
  */
-export default async function AdminReferidosPage() {
+export default async function AdminReferidosPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
   await requireAdmin();
+  const soloDados = ((await searchParams) ?? {}).ver === "dados";
   const db = createSupabaseAdminClient();
   const { data, error } = await db
     .from("referidos")
@@ -49,15 +50,15 @@ export default async function AdminReferidosPage() {
       ) : (
         <>
           <AdminCifras items={[
-            { label: "Amigas que se sumaron", value: filas.length, sub: "con un enlace de invitación" },
-            { label: "Meses gratis dados", value: otorgados.length, sub: "ya pagaron su primer mes" },
-            { label: "Descontado", value: `${euros.toLocaleString("es-ES")} €`, sub: "en meses regalados" },
+            { label: "Amigas que se sumaron", value: filas.length, sub: "con un enlace de invitación", href: "/admin/referidos#lista", activa: !soloDados },
+            { label: "Meses gratis dados", value: otorgados.length, sub: "ya pagaron su primer mes", href: "/admin/referidos?ver=dados#lista", activa: soloDados },
+            { label: "Descontado", value: `${euros.toLocaleString("es-ES")} €`, sub: "en meses regalados", href: "/admin/referidos?ver=dados#lista" },
           ]} />
-          {filas.length === 0 ? (
-            <p className="arf-vacio">Todavía no se sumó nadie con un enlace de invitación.</p>
+          {(soloDados ? otorgados : filas).length === 0 ? (
+            <p className="arf-vacio">{soloDados ? "Todavía no se dio ningún mes gratis." : "Todavía no se sumó nadie con un enlace de invitación."}</p>
           ) : (
-            <ul className="arf-lista">
-              {filas.map((f) => (
+            <ul className="arf-lista ad-ancla" id="lista">
+              {(soloDados ? otorgados : filas).map((f) => (
                 <li key={f.referida_id}>
                   <span className="arf-txt">
                     <strong><Link href={`/admin/users/${f.referente_id}` as never}>{nombre(f.referente_id)}</Link></strong> invitó a{" "}

@@ -10,8 +10,9 @@ export const metadata: Metadata = {
 
 /**
  * ⚠️ El texto del desistimiento (punto 7) tiene que coincidir con lo que ve la
- *    alumna en el checkout de Stripe: `custom_text.submit` en
- *    app/api/stripe/checkout/route.ts y checkout-pack/route.ts. Ahi es donde da
+ *    alumna en el checkout de Stripe: los textos de
+ *    src/lib/stripe/parametros-checkout.ts (y la casilla, con los puntos 3 y
+ *    9). Ahi es donde da
  *    el consentimiento expreso que pide el art. 103.m del TRLGDCU; si se cambia
  *    una cosa, se cambia la otra.
  */
@@ -31,7 +32,8 @@ export default function CondicionesPage() {
       <p>
         Estas condiciones regulan el uso del estudio online de{" "}
         <strong>bruneladance.com</strong> y la contratación de sus planes y
-        packs. Al crear una cuenta o al pagar, las aceptás. Los contratos se
+        packs. Al crear una cuenta las aceptás, y al pagar se te pide que lo
+        confirmes expresamente. Los contratos se
         celebran en español.
       </p>
 
@@ -125,10 +127,31 @@ export default function CondicionesPage() {
 
       <h2>9. Uso del contenido</h2>
       <p>
-        Todo el contenido del estudio es para tu <strong>uso personal y no
-        comercial</strong>. No podés descargarlo, grabarlo, copiarlo, subirlo a
-        otro sitio, venderlo ni usarlo para dar tus propias clases. Lo que
-        pagás es el acceso, no la propiedad del contenido.
+        Las clases, los planes de trabajo, los documentos, la música, las fotos
+        y los textos del estudio son obra de Brunela o se usan con permiso, y
+        están protegidos por la ley de propiedad intelectual. Lo que pagás es el{" "}
+        <strong>acceso para tu uso personal y no comercial</strong>, no la
+        propiedad del contenido.
+      </p>
+      <p>Sin permiso escrito de Brunela, no podés:</p>
+      <ul>
+        <li>Compartir, prestar, vender o alquilar tu cuenta, tu contraseña o los enlaces a las clases.</li>
+        <li>Descargar los videos, ni grabarlos o capturar la pantalla, por el medio que sea.</li>
+        <li>Copiar, publicar o reenviar el contenido, entero o en partes: ni en redes sociales, ni en grupos de WhatsApp o Telegram, ni en otra web, ni gratis ni cobrando.</li>
+        <li>Pasar las clases en público o en un estudio, escuela o gimnasio.</li>
+        <li>Usar el contenido para dar tus propias clases, cursos o materiales, o para entrenar sistemas de inteligencia artificial.</li>
+        <li>Saltear o intentar saltear las protecciones técnicas de los videos.</li>
+      </ul>
+      <p>
+        Los documentos que el estudio te deja descargar son para vos: podés
+        guardarlos e imprimirlos, no distribuirlos.
+      </p>
+      <p>
+        Si comprobamos que no se respeta esto, podemos suspender o cerrar la
+        cuenta, pedir que se retire lo publicado y reclamar los daños que
+        correspondan por ley. Antes de cerrar una cuenta te escribimos para que
+        puedas explicar qué pasó, salvo que haya que frenar una difusión en
+        curso.
       </p>
 
       <h2>10. Chat y comunidad</h2>

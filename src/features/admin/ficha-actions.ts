@@ -7,7 +7,8 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/src/features/auth/guards";
 import { createSupabaseAdminClient } from "@/src/lib/supabase/admin";
 import { salaDirecta } from "@/src/features/admin/chat-directo";
-import { avisoDelCorreo, enviarInvitacion } from "@/src/features/correos/disparadores";
+import { esTipoNoPermitido, MIGRACION_ONBOARDING } from "@/src/features/correos/reglas";
+import { avisoDelCorreo, enviarInvitacion, enviarRecordatorioOnboarding } from "@/src/features/correos/disparadores";
 
 /**
  * Acciones de la ficha de una alumna (/admin/users/[id]): escribirle sin salir
@@ -16,6 +17,8 @@ import { avisoDelCorreo, enviarInvitacion } from "@/src/features/correos/dispara
  * requireAdmin() va PRIMERO en cada una: una server action es un endpoint POST
  * publico y estas corren con service_role, que saltea RLS (trampa 4).
  */
+
+type ResultadoRecordatorio = { ok: boolean; mensaje: string };
 
 const UUID = z.string().uuid();
 const volver = (id: string, q: string) => redirect(`/admin/users/${id}?${q}` as never);
@@ -58,6 +61,19 @@ export async function enviarMensajeDesdeFichaAction(fd: FormData) {
   revalidatePath("/dashboard/chat");
   revalidatePath("/admin/mensajes");
   volver(alumnaId, "success=" + encodeURIComponent("Mensaje enviado. Le aparece en Mi chat.") + "#mensajes");
+}
+
+/** «Recordarle» en Alumnas: el mail de "te falta completar tus datos". */
+export async function recordarOnboardingAction(fd: FormData): Promise<ResultadoRecordatorio> {
+  await requireAdmin();
+  const alumnaId = String(fd.get("alumnaId") ?? "");
+  if (!UUID.safeParse(alumnaId).success) return { ok: false, mensaje: "No se encontró la alumna." };
+  const r = await enviarRecordatorioOnboarding(createSupabaseAdminClient(), alumnaId);
+  if (r.estado === "enviado") return { ok: true, mensaje: "Le mandamos el recordatorio." };
+  if (r.estado === "ya_enviado") return { ok: false, mensaje: "Hoy ya se lo mandaste. Probá mañana." };
+  if (r.estado === "omitido") return { ok: false, mensaje: `No se mandó: ${r.motivo}.` };
+  if (r.estado === "sin_migracion") return { ok: false, mensaje: "El correo todavía no está activado." };
+  return { ok: false, mensaje: esTipoNoPermitido({ message: r.error }) || /tipo_valido/.test(r.error) ? `Falta correr la migración ${MIGRACION_ONBOARDING} en Supabase.` : `No salió: ${r.error}` };
 }
 
 export async function invitarDesdeFichaAction(fd: FormData) {

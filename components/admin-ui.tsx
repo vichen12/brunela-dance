@@ -37,16 +37,26 @@ export function AdminBoton({ href, children, lleno }: { href: string; children: 
   );
 }
 
-export function AdminCifras({ items }: { items: { label: string; value: number | string; sub?: string }[] }) {
+/** Con `href`, la cifra se toca y lleva a lo que cuenta. `activa` = es lo que se esta mirando. */
+export type Cifra = { label: string; value: number | string; sub?: string; href?: string; activa?: boolean };
+
+export function AdminCifras({ items }: { items: Cifra[] }) {
   return (
     <div className="ad-cifras" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
-      {items.map((s) => (
-        <div key={s.label} className="ad-cifra">
-          <span className="ad-cifra-label">{s.label}</span>
-          <span className="ad-cifra-num">{s.value}</span>
-          {s.sub && <span className="ad-cifra-sub">{s.sub}</span>}
-        </div>
-      ))}
+      {items.map((s) => {
+        const dentro = (
+          <>
+            <span className="ad-cifra-label">{s.label}</span>
+            <span className="ad-cifra-num">{s.value}</span>
+            {s.sub && <span className="ad-cifra-sub">{s.sub}</span>}
+          </>
+        );
+        return s.href ? (
+          <Link key={s.label} href={s.href as never} className={"ad-cifra ad-cifra--link" + (s.activa ? " es-activa" : "")} aria-current={s.activa ? "true" : undefined}>{dentro}</Link>
+        ) : (
+          <div key={s.label} className="ad-cifra">{dentro}</div>
+        );
+      })}
     </div>
   );
 }

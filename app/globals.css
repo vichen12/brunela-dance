@@ -4214,6 +4214,15 @@ aside nav a:focus-visible, aside a:focus-visible { outline: none; background: va
 .sistema .ad-cifra:nth-child(4n+2) { background: linear-gradient(160deg, #FFF4E8, #fff 70%); }
 .sistema .ad-cifra:nth-child(4n+3) { background: linear-gradient(160deg, #FFF4E8, #fff 70%); }
 .sistema .ad-cifra:nth-child(4n+4) { background: linear-gradient(160deg, #FFF0EA, #fff 70%); }
+.ad-cifra--link { text-decoration: none; color: inherit; cursor: pointer; }
+.sistema .ad-cifra--link { transition: transform .35s var(--curva), box-shadow .35s var(--curva), border-color .2s; }
+.sistema .ad-cifra--link:hover { transform: translateY(-3px); box-shadow: var(--sombra-alta); border-color: var(--pink-line) !important; }
+.sistema .ad-cifra--link.es-activa { border-color: var(--pink) !important; box-shadow: 0 0 0 4px rgba(230,79,85,.1), var(--sombra); }
+.ad-ancla { scroll-margin-top: 96px; }
+.ad-abrir { display: inline; padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; color: inherit; text-align: left; cursor: pointer; transition: color .2s; }
+.ad-abrir:hover { color: var(--pink-deep); }
+.ad-abrir-capa { position: absolute; inset: 0; z-index: 2; padding: 0; border: 0; background: transparent; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .sistema .ad-cifra--link { transition: none; } .sistema .ad-cifra--link:hover { transform: none; } }
 .sistema .ad-cifra-label { font-size: 12.5px; font-weight: 800; letter-spacing: 0; text-transform: none; color: var(--muted); }
 .sistema .ad-cifra-num { font-weight: 900; font-size: 38px; letter-spacing: -0.03em; }
 

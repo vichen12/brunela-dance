@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
+import { useRefrescar } from "@/components/usar-refrescar";
 import { Desplegable } from "@/components/desplegable";
 import { updateProfileAdminAction } from "@/src/features/admin/actions";
 
@@ -19,7 +19,7 @@ const ESPERA_MAXIMA_MS = 20_000;
 export function EditarAccesos({ alumna }: {
   alumna: { id: string; membership_tier: string; technical_level: string | null; onboarding_completed: boolean; is_admin: boolean };
 }) {
-  const router = useRouter();
+  const refrescar = useRefrescar();
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState<{ ok: boolean; mensaje: string } | null>(null);
 
@@ -34,7 +34,7 @@ export function EditarAccesos({ alumna }: {
       const tope = new Promise<never>((_, no) => { reloj = window.setTimeout(() => no(new Error("tope")), ESPERA_MAXIMA_MS); });
       const r = await Promise.race([updateProfileAdminAction(datos), tope]);
       setAviso(r);
-      if (r.ok) router.refresh();
+      if (r.ok) refrescar();
     } catch {
       setAviso({ ok: false, mensaje: "Está tardando más de lo normal. Recargá la página para ver si se guardó." });
     } finally {

@@ -1,23 +1,36 @@
 import { createSupabaseAdminClient } from "@/src/lib/supabase/admin";
 import { resolveI18nText } from "@/src/features/studio/helpers";
 import { portadaDeClase, portadaDePlan } from "@/src/lib/video/portada";
-import { ordenarNovedades, type Novedad } from "@/src/features/studio/novedades-reglas";
+import { leerAjuste } from "@/src/lib/settings";
+import { CLAVE_NOVEDADES, normalizarNovedades, ordenarNovedades, type Novedad } from "@/src/features/studio/novedades-reglas";
 
 /**
  * "Novedades" del inicio de la alumna (pedido 2026-11-06): lo ultimo que se
  * publico, sea clase, plan de trabajo, pack o anuncio de Brunela. Sale solo de
- * lo que ya se publica: no hay nada extra que cargar.
+ * lo que ya se publica: no hay nada extra que cargar. Cuanto dura y que no se
+ * muestra lo decide Brunela en /admin/novedades.
  *
  * ⚠️ service_role y columnas a mano, como la vitrina de clases: RLS no le deja
  *    ver a una alumna las clases de otro plan, y justamente esas tambien son
  *    novedad (al entrar, la ficha le dice que plan hace falta). Nunca ids de video.
  */
-const POR_TIPO = 6;
+// Mas de las que se muestran: Brunela puede ocultar algunas en /admin/novedades.
+const POR_TIPO = 30;
 
 type Anuncio = { id: string; title: string; content: string; published_at: string | null };
 
-/** Los anuncios los pasa el inicio, que ya los leyo con el cliente de ella (RLS por plan). */
-export async function getNovedades(anuncios: Anuncio[]): Promise<Novedad[]> {
+/** Las que ve la alumna, con el titulo de la seccion. */
+export async function getNovedades(anuncios: Anuncio[]): Promise<{ titulo: string; novedades: Novedad[] }> {
+  const ajuste = normalizarNovedades(await leerAjuste<unknown>(CLAVE_NOVEDADES));
+  if (!ajuste.activo) return { titulo: ajuste.titulo, novedades: [] };
+  return { titulo: ajuste.titulo, novedades: ordenarNovedades(await getCandidatasNovedades(anuncios), Date.now(), ajuste) };
+}
+
+/**
+ * Todo lo publicado que podria ser novedad, sin filtrar. Los anuncios los pasa
+ * el inicio, que ya los leyo con el cliente de ella (RLS por plan).
+ */
+export async function getCandidatasNovedades(anuncios: Anuncio[]): Promise<Novedad[]> {
   const db = createSupabaseAdminClient();
   const [clases, planes, packs] = await Promise.all([
     db.from("videos")
@@ -94,5 +107,5 @@ export async function getNovedades(anuncios: Anuncio[]): Promise<Novedad[]> {
       gratis: false,
     })),
   ];
-  return ordenarNovedades(lista);
+  return lista;
 }

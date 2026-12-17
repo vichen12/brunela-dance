@@ -3,6 +3,8 @@ import { deleteVideoAction, requeueMuxJobAction, upsertVideoAction } from "@/src
 import { leerCategorias } from "@/src/lib/categorias";
 import { leerMateriales } from "@/src/features/studio/materiales";
 import { Archive, BarChart3, Check, Clapperboard, Clock, Eye, EyeOff, Languages, Play, Plus, Rocket, Search, Star, Tag, Users, X } from "lucide-react";
+import { AbrirFicha } from "@/components/abrir-ficha";
+import { BotonAccion, type ResultadoAccion } from "@/components/boton-accion";
 import { AdminAviso, AdminBoton, AdminCabecera, AdminCifras, AdminNueva, AdminVacio } from "@/components/admin-ui";
 import { BotonEnviar } from "@/components/boton-enviar";
 import { AdminBuscador } from "@/components/admin-buscador";
@@ -33,12 +35,10 @@ import { createSupabaseServerClient } from "@/src/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/src/lib/supabase/admin";
 import { hasBunnyStreamEnv } from "@/src/lib/env";
 import { bunnySignedUrls, bunnyVideoIdFromUrl } from "@/src/lib/video/bunny";
-import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import Link from "next/link";
 import { prepararAvisoDeClaseNueva } from "@/src/features/correos/clase-nueva";
 import { avisoDeClaseNueva, pasaAPublicada, publishedAtAlGuardar } from "@/src/features/correos/reglas";
-import { redirect } from "next/navigation";
 import { portadaDeClase } from "@/src/lib/video/portada";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -79,13 +79,14 @@ function adminThumb(video: VideoRecord): string | null {
 
 // ── Quick actions ──────────────────────────────────────────────────────────────
 
-async function quickStatusAction(fd: FormData) {
+// Las dos contestan sin redirect ni revalidatePath: ver components/usar-refrescar.ts.
+async function quickStatusAction(fd: FormData): Promise<ResultadoAccion> {
   "use server";
   await requireAdmin();
   const supabase = createSupabaseAdminClient();
   const id = String(fd.get("id") ?? "");
   const status = String(fd.get("status") ?? "");
-  if (!id || !["draft", "published", "archived"].includes(status)) redirect("/admin/videos" as never);
+  if (!id || !["draft", "published", "archived"].includes(status)) return { ok: false, mensaje: "No se pudo cambiar el estado." };
 
   // El estado anterior decide dos cosas: si esto la publica por primera vez
   // (aviso por mail) y si published_at se conserva. Antes este boton no tocaba
@@ -95,8 +96,7 @@ async function quickStatusAction(fd: FormData) {
     .from("videos")
     .update({ status, published_at: publishedAtAlGuardar(antes ?? null, status) })
     .eq("id", id);
-  revalidatePath("/admin/videos");
-  if (error) redirect(`/admin/videos?error=${encodeURIComponent(legible(error))}` as never);
+  if (error) return { ok: false, mensaje: legible(error) };
 
   let extra = "";
   if (antes && pasaAPublicada(antes.status, status)) {
@@ -106,18 +106,17 @@ async function quickStatusAction(fd: FormData) {
       extra = avisoDeClaseNueva(aviso.cuantas);
     }
   }
-  redirect((extra ? `/admin/videos?success=${encodeURIComponent("Clase publicada." + extra)}` : "/admin/videos") as never);
+  return { ok: true, mensaje: status === "published" ? "Clase publicada." + extra : undefined };
 }
 
-async function quickFeaturedAction(fd: FormData) {
+async function quickFeaturedAction(fd: FormData): Promise<ResultadoAccion> {
   "use server";
   await requireAdmin();
   const supabase = createSupabaseAdminClient();
   const id = fd.get("id") as string;
   const current = fd.get("current") === "true";
-  await supabase.from("videos").update({ is_featured: !current }).eq("id", id);
-  revalidatePath("/admin/videos");
-  redirect("/admin/videos" as never);
+  const { error } = await supabase.from("videos").update({ is_featured: !current }).eq("id", id);
+  return error ? { ok: false, mensaje: legible(error) } : { ok: true };
 }
 
 // ── Style maps ─────────────────────────────────────────────────────────────────
@@ -165,7 +164,7 @@ const MUX_STYLE: Record<MuxJob["status"], { bg: string; border: string; color: s
 };
 
 /** Clases por pagina del listado. */
-const POR_PAGINA = 10;
+const POR_PAGINA_NORMAL = 10;
 
 /** The worker polls every 30s, so this much waiting means nobody is polling. */
 const WORKER_SILENT_MINUTES = 10;
@@ -277,6 +276,8 @@ export default async function AdminVideosPage({ searchParams }: { searchParams?:
   const params = (await searchParams) ?? {};
   const success = typeof params.success === "string" ? params.success : null;
   const error = typeof params.error === "string" ? params.error : null;
+  // ?todos=1: se llega tocando una cifra, y se ve la lista entera sin paginas.
+  const POR_PAGINA = params.todos === "1" ? 1000 : POR_PAGINA_NORMAL;
   const bunnyReady = hasBunnyStreamEnv();
   const { opciones: categorias, etiquetas: CATEGORIA_LABEL } = await leerCategorias();
 
@@ -467,9 +468,9 @@ export default async function AdminVideosPage({ searchParams }: { searchParams?:
   const openJobs = [...latestJob.values()].filter((j) => j.status !== "done");
 
   const stats = [
-    { value: totalVideos ?? 0, label: "Total",      sub: "en el catalogo" },
-    { value: published,     label: "Publicados", sub: "visibles a alumnas" },
-    { value: drafts,        label: "Borradores", sub: "sin publicar" },
+    { value: totalVideos ?? 0, label: "Total",      sub: "en el catálogo", href: "/admin/videos?todos=1#lista", activa: params.todos === "1" && !fEstado },
+    { value: published,     label: "Publicados", sub: "visibles a alumnas", href: "/admin/videos?estado=published&todos=1#lista", activa: fEstado === "published" },
+    { value: drafts,        label: "Borradores", sub: "sin publicar", href: "/admin/videos?estado=draft&todos=1#lista", activa: fEstado === "draft" },
     ...(openJobs.length > 0
       ? [{
           value: openJobs.length,
@@ -525,6 +526,7 @@ export default async function AdminVideosPage({ searchParams }: { searchParams?:
         <UploadForm bunnyReady={bunnyReady} programas={programas} materiales={materiales} categorias={categorias} />
       </AdminNueva>
 
+      <div id="lista" className="ad-ancla" />
       <AdminBuscador
         action="/admin/videos"
         q={q}
@@ -589,6 +591,7 @@ export default async function AdminVideosPage({ searchParams }: { searchParams?:
               <li key={video.id} className={"acl-card acl-card--" + video.status}>
                 <div className="acl-card-cuerpo">
                   <div className="acl-mini">
+                    <AbrirFicha objetivo={`editar-${video.id}`} etiqueta={`Abrir ${titulo}`} />
                     {miniatura ? <img src={miniatura} alt="" /> : <span className="acl-mini-vacia"><span className="acl-mini-play"><Play size={20} strokeWidth={2} fill="currentColor" aria-hidden="true" /></span></span>}
                     <span className="acl-mini-dur"><Clock size={11} strokeWidth={2.4} aria-hidden="true" /> {durMin} min</span>
                     {video.is_featured && <span className="acl-mini-dest" title="Destacada"><Star size={12} strokeWidth={2.4} fill="currentColor" aria-hidden="true" /></span>}
@@ -604,7 +607,7 @@ export default async function AdminVideosPage({ searchParams }: { searchParams?:
                         </span>
                       )}
                     </div>
-                    <h2 className="acl-titulo-clase" title={titulo}>{titulo}</h2>
+                    <h2 className="acl-titulo-clase" title={titulo}><AbrirFicha objetivo={`editar-${video.id}`} etiqueta={`Abrir ${titulo}`}>{titulo}</AbrirFicha></h2>
                     <ul className="acl-datos">
                       <li title="Quién la ve"><Users size={14} strokeWidth={2} aria-hidden="true" /> {planesTexto}</li>
                       <li title="Nivel"><BarChart3 size={14} strokeWidth={2} aria-hidden="true" /> {nivelEnTexto(video.recommended_min_level, video.recommended_max_level)}</li>
@@ -649,44 +652,30 @@ export default async function AdminVideosPage({ searchParams }: { searchParams?:
                         abrirAlInicio={video.id === editar}
                       />
                       {video.status !== "published" && (
-                        <form action={quickStatusAction}>
-                          <input type="hidden" name="id" value={video.id} />
-                          <input type="hidden" name="status" value="published" />
-                          <BotonEnviar
+                          <BotonAccion
+                            accion={quickStatusAction}
+                            datos={{ id: video.id, status: "published" }}
                             className="acl-accion acl-accion--publicar"
                             pendingLabel="Publicando…"
                             confirmar={tieneVideo ? undefined : "Esta clase todavía no tiene video: una alumna la abriría y no vería nada. ¿Publicarla igual?"}
                           >
                             <Rocket size={14} strokeWidth={2} aria-hidden="true" /> Publicar
-                          </BotonEnviar>
-                        </form>
+                          </BotonAccion>
                       )}
                     </div>
                     <div className="acl-acciones-fila acl-acciones-fila--iconos">
-                      <form action={quickFeaturedAction}>
-                        <input type="hidden" name="id" value={video.id} />
-                        <input type="hidden" name="current" value={String(video.is_featured)} />
-                        <BotonEnviar className={"acl-icono" + (video.is_featured ? " es-activo" : "")} title={video.is_featured ? "Quitar de destacadas" : "Destacar en la biblioteca"} pendingLabel="…">
+                        <BotonAccion accion={quickFeaturedAction} datos={{ id: video.id, current: String(video.is_featured) }} className={"acl-icono" + (video.is_featured ? " es-activo" : "")} title={video.is_featured ? "Quitar de destacadas" : "Destacar en la biblioteca"} pendingLabel="…">
                           <Star size={15} strokeWidth={2} fill={video.is_featured ? "currentColor" : "none"} aria-hidden="true" />
-                        </BotonEnviar>
-                      </form>
+                        </BotonAccion>
                       {video.status === "published" && (
-                        <form action={quickStatusAction}>
-                          <input type="hidden" name="id" value={video.id} />
-                          <input type="hidden" name="status" value="draft" />
-                          <BotonEnviar className="acl-icono" title="Pasar a borrador: deja de verse hasta que la vuelvas a publicar" pendingLabel="…">
+                          <BotonAccion accion={quickStatusAction} datos={{ id: video.id, status: "draft" }} className="acl-icono" title="Pasar a borrador: deja de verse hasta que la vuelvas a publicar" pendingLabel="…">
                             <EyeOff size={15} strokeWidth={2} aria-hidden="true" />
-                          </BotonEnviar>
-                        </form>
+                          </BotonAccion>
                       )}
                       {video.status !== "archived" && (
-                        <form action={quickStatusAction}>
-                          <input type="hidden" name="id" value={video.id} />
-                          <input type="hidden" name="status" value="archived" />
-                          <BotonEnviar className="acl-icono" title="Archivar: deja de verse, no se borra" pendingLabel="…">
+                          <BotonAccion accion={quickStatusAction} datos={{ id: video.id, status: "archived" }} className="acl-icono" title="Archivar: deja de verse, no se borra" pendingLabel="…">
                             <Archive size={15} strokeWidth={2} aria-hidden="true" />
-                          </BotonEnviar>
-                        </form>
+                          </BotonAccion>
                       )}
                     </div>
                   </div>

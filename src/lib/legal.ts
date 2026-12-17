@@ -19,7 +19,7 @@ export const TITULAR = {
 } as const;
 
 /** Fecha de la ultima revision de los textos. Se muestra en cada pagina. */
-export const LEGAL_ACTUALIZADO = "9 de octubre de 2026";
+export const LEGAL_ACTUALIZADO = "17 de diciembre de 2026";
 
 export const PAGINAS_LEGALES = [
   { href: "/legal/aviso-legal", titulo: "Aviso legal" },

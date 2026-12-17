@@ -1,18 +1,18 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getAppUrl } from "@/src/lib/env";
 import {
-  accesoGratisPorVencer, accesoGratisTerminado, avisoAdminNuevaAlta, bienvenidaAlumna, invitacionAClaseEnVivo, recordatorioClaseEnVivo, recordatorioSesionPrivada,
+  accesoGratisPorVencer, accesoGratisTerminado, avisoAdminNuevaAlta, bienvenidaAlumna, invitacionAClaseEnVivo, recordatorioClaseEnVivo, recordatorioOnboarding, recordatorioSesionPrivada,
 } from "@/src/lib/email/mensajes";
 import { resolveI18nText, type I18nRecord } from "@/src/features/studio/helpers";
 import { conSuscripcionQueDaAcceso } from "@/src/features/studio/acceso-gratis";
-import { esFaltaDeTabla } from "@/src/features/studio/sesiones-privadas-reglas";
+import { esFaltaDeTabla, isoAMadrid } from "@/src/features/studio/sesiones-privadas-reglas";
 import { PLAN_LABEL, esFaltaDeMigracion } from "@/src/features/studio/acceso-gratis-reglas";
 import { enviarCorreo } from "@/src/lib/email/enviar";
 import { clavesYaEnviadas, enviarUnaVez, type PedidoDeCorreo, type ResultadoUnaVez } from "./enviar-una-vez";
 import { clasesNuevasDelCron, RESUMEN_CLASE_NUEVA_VACIO, type ResumenClaseNueva } from "./clase-nueva";
 import {
   claves, diasParaAvisoPorVencer, esColumnaAusente, fechaYHoraDeClase, rangoDeHoyEnMadrid, tipoDesactivado, tocaAvisoTerminado,
-  tocaRecordatorio, urlDeClase, DIAS_AVISO_POR_VENCER, DIAS_VENTANA_TERMINADO, MIGRACION_CLASE_NUEVA,
+  dioDeBajaClasesNuevas, pasoOnboarding, tocaRecordatorio, urlDeBaja, urlDeClase, DIAS_MAXIMO_ONBOARDING, DIAS_AVISO_POR_VENCER, DIAS_VENTANA_TERMINADO, MIGRACION_CLASE_NUEVA,
 } from "./reglas";
 
 /**
@@ -175,6 +175,8 @@ export type ResumenCorreosCron = {
   recordatorios: number;
   porVencer: number;
   terminados: number;
+  /** Recordatorios a quien no completo el onboarding. */
+  onboarding: number;
   yaEnviados: number;
   fallos: number;
   pendientes: number;
@@ -182,7 +184,7 @@ export type ResumenCorreosCron = {
   clasesNuevas?: ResumenClaseNueva;
 };
 
-type Candidato = PedidoDeCorreo & { grupo: "recordatorios" | "porVencer" | "terminados" };
+type Candidato = PedidoDeCorreo & { grupo: "recordatorios" | "porVencer" | "terminados" | "onboarding" };
 
 /**
  * Los tres correos del cron, en orden de urgencia: el recordatorio es de HOY
@@ -206,7 +208,7 @@ export async function correosDelCron(db: SupabaseClient, ahora = Date.now()): Pr
 const PRESUPUESTO_CLASES_NUEVAS_CRON_MS = 52_000;
 
 async function correosIndividualesDelCron(db: SupabaseClient, ahora: number): Promise<ResumenCorreosCron> {
-  const resumen: ResumenCorreosCron = { recordatorios: 0, porVencer: 0, terminados: 0, yaEnviados: 0, fallos: 0, pendientes: 0 };
+  const resumen: ResumenCorreosCron = { recordatorios: 0, porVencer: 0, terminados: 0, onboarding: 0, yaEnviados: 0, fallos: 0, pendientes: 0 };
   const empezo = Date.now();
   try {
     const appUrl = base();
@@ -214,6 +216,7 @@ async function correosIndividualesDelCron(db: SupabaseClient, ahora: number): Pr
       ...(await candidatosRecordatorio(db, appUrl, ahora)),
       ...(await candidatosPrivadas(db, appUrl, ahora)),
       ...(await candidatosAccesoGratis(db, appUrl, ahora)),
+      ...(await candidatosOnboarding(db, appUrl, ahora)),
     ];
     if (candidatos.length === 0) return resumen;
 
@@ -243,7 +246,7 @@ async function correosIndividualesDelCron(db: SupabaseClient, ahora: number): Pr
   }
   console.log(
     `[correo] cron: ${resumen.recordatorios} recordatorios, ${resumen.porVencer} por vencer, ` +
-      `${resumen.terminados} terminados, ${resumen.yaEnviados} ya enviados, ${resumen.fallos} fallos, ` +
+      `${resumen.terminados} terminados, ${resumen.onboarding} onboarding, ${resumen.yaEnviados} ya enviados, ${resumen.fallos} fallos, ` +
       `${resumen.pendientes} pendientes`
   );
   return resumen;
@@ -296,6 +299,59 @@ async function candidatosRecordatorio(db: SupabaseClient, appUrl: string, ahora:
     });
   }
   return out;
+}
+
+type SinOnboarding = {
+  id: string; email: string | null; full_name: string | null; created_at: string; onboarding_completed: boolean; is_admin: boolean;
+  marketing_opt_in: boolean | null; marketing_opt_out_at: string | null; unsubscribe_token: string | null;
+};
+const COLS_ONBOARDING = "id, email, full_name, created_at, onboarding_completed, is_admin, marketing_opt_in, marketing_opt_out_at, unsubscribe_token";
+
+function pedidoOnboarding(p: SinOnboarding, paso: string, appUrl: string): PedidoDeCorreo {
+  return {
+    clave: claves.onboarding(p.id, paso),
+    tipo: "recordatorio_onboarding",
+    alumnaId: p.id,
+    para: p.email ?? "",
+    // /dashboard y no /registro/onboarding: sin sesion pide ingresar, y el
+    // layout del estudio la lleva al onboarding.
+    correo: recordatorioOnboarding({
+      nombre: p.full_name,
+      url: `${appUrl}/dashboard`,
+      urlBaja: p.unsubscribe_token ? urlDeBaja(appUrl, p.unsubscribe_token) : null,
+    }),
+  };
+}
+
+/** Cuentas sin el onboarding terminado: a los 2 y a los 9 dias. */
+async function candidatosOnboarding(db: SupabaseClient, appUrl: string, ahora: number): Promise<Candidato[]> {
+  const { data, error } = await db
+    .from("profiles")
+    .select(COLS_ONBOARDING)
+    .eq("onboarding_completed", false)
+    .eq("is_admin", false)
+    .gte("created_at", new Date(ahora - DIAS_MAXIMO_ONBOARDING * 86400000).toISOString())
+    .limit(1000)
+    .returns<SinOnboarding[]>();
+  if (error) {
+    console.error("[correo] onboarding:", error.message);
+    return [];
+  }
+  return (data ?? []).flatMap((p): Candidato[] => {
+    const paso = pasoOnboarding(p.created_at, ahora);
+    if (!paso || !p.email || dioDeBajaClasesNuevas(p)) return [];
+    return [{ ...pedidoOnboarding(p, paso, appUrl), grupo: "onboarding" }];
+  });
+}
+
+/** El boton «Recordarle» de Alumnas. Como mucho uno por dia y alumna. */
+export async function enviarRecordatorioOnboarding(db: SupabaseClient, alumnaId: string): Promise<ResultadoUnaVez | { estado: "omitido"; motivo: string }> {
+  const { data: p, error } = await db.from("profiles").select(COLS_ONBOARDING).eq("id", alumnaId).maybeSingle<SinOnboarding>();
+  if (error) return { estado: "fallo", error: error.message };
+  if (!p?.email) return { estado: "omitido", motivo: "no tiene correo" };
+  if (p.onboarding_completed) return { estado: "omitido", motivo: "ya lo completó" };
+  if (dioDeBajaClasesNuevas(p)) return { estado: "omitido", motivo: "pidió no recibir correos" };
+  return enviarUnaVez(pedidoOnboarding(p, isoAMadrid(new Date().toISOString()).fecha, base()), { db });
 }
 
 /** Sesiones privadas agendadas para HOY (Madrid): semanales o sueltas. */

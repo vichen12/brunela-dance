@@ -12,12 +12,12 @@ function Icono({ tipo }: { tipo: TipoNovedad }) {
 }
 
 /** Lo ultimo del estudio, en el inicio de la alumna. Sin novedades no deja un hueco. */
-export function Novedades({ novedades }: { novedades: Novedad[] }) {
+export function Novedades({ novedades, titulo = "Novedades" }: { novedades: Novedad[]; titulo?: string }) {
   if (novedades.length === 0) return null;
   return (
     <section className="nvd" aria-labelledby="nvd-titulo">
       <style>{CSS}</style>
-      <h2 id="nvd-titulo" className="ini-h2 nvd-h2">Novedades</h2>
+      <h2 id="nvd-titulo" className="ini-h2 nvd-h2">{titulo}</h2>
       <div className="nvd-fila">
         {novedades.map((n) => {
           const contenido = (

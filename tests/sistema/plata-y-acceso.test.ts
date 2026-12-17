@@ -132,13 +132,13 @@ describe("un pack despublicado no se compra ni con el enlace directo", () => {
     const src = ruta();
     expect(src).toMatch(/if \(!pack \|\| !pack\.is_published\)/);
     // Y que la comprobacion ocurra ANTES de crear la sesion de pago.
-    expect(src.indexOf("is_published")).toBeLessThan(src.indexOf("checkout.sessions.create"));
+    expect(src.indexOf("is_published")).toBeLessThan(src.indexOf("crearSesionDePago(stripe"));
   });
 
   it("un pack sin identificador de Stripe no llega al cobro", () => {
     const src = ruta();
     expect(src).toMatch(/if \(!priceId\)/);
-    expect(src.indexOf("if (!priceId)")).toBeLessThan(src.indexOf("checkout.sessions.create"));
+    expect(src.indexOf("if (!priceId)")).toBeLessThan(src.indexOf("crearSesionDePago(stripe"));
   });
 
   it("no se cobra dos veces el mismo pack", () => {
@@ -147,7 +147,7 @@ describe("un pack despublicado no se compra ni con el enlace directo", () => {
     expect(src).toMatch(/status:\s*409/);
     // Y la ruta sigue devolviendo ese status tal cual.
     expect(leer("app/api/stripe/checkout-pack/route.ts")).toMatch(/status: resultado\.status/);
-    expect(src.indexOf("yaLoTiene")).toBeLessThan(src.indexOf("checkout.sessions.create"));
+    expect(src.indexOf("yaLoTiene")).toBeLessThan(src.indexOf("crearSesionDePago(stripe"));
   });
 
   it("publicar exige clases adentro y price id del modo activo", () => {

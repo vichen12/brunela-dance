@@ -1,6 +1,10 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
+
+/** Despues de esto, el boton deja de esperar en silencio y ofrece recargar. */
+const DEMASIADO_MS = 25_000;
 
 /**
  * Boton de envio que avisa que esta trabajando.
@@ -64,6 +68,20 @@ export function BotonEnviar({
   confirmar?: string;
 }) {
   const { pending } = useFormStatus();
+  const [tarda, setTarda] = useState(false);
+  useEffect(() => {
+    if (!pending) { setTarda(false); return; }
+    const t = window.setTimeout(() => setTarda(true), DEMASIADO_MS);
+    return () => window.clearTimeout(t);
+  }, [pending]);
+
+  if (pending && tarda) {
+    return (
+      <button type="button" className={className} style={style} onClick={() => window.location.reload()}>
+        Está tardando: recargar
+      </button>
+    );
+  }
 
   return (
     <button

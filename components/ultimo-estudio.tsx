@@ -51,8 +51,8 @@ const FICHAS = [
     id: "pbt",
     grupo: "clases",
     etiqueta: "Clase",
-    titulo: "Progressing Ballet Technique",
-    meta: "28 min · PBT",
+    titulo: "Preparación física para bailarines",
+    meta: "28 min · Fuerza y estabilidad",
     foto: "/fotos-landing/c-cintas.jpg",
     encuadre: "25% 30%",
     descripcion:

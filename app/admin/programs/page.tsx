@@ -14,7 +14,7 @@ import { createSupabaseServerClient } from "@/src/lib/supabase/server";
 export const dynamic = "force-dynamic";
 
 /** Planes por pagina del listado. */
-const POR_PAGINA = 10;
+const POR_PAGINA_NORMAL = 10;
 
 const ESTADOS_PROG = [
   { key: "", label: "Cualquier estado" },
@@ -101,6 +101,9 @@ export default async function AdminProgramsPage({ searchParams }: { searchParams
   const params = (await searchParams) ?? {};
   const success = typeof params.success === "string" ? params.success : null;
   const error = typeof params.error === "string" ? params.error : null;
+  // ?todos=1: se llega tocando una cifra, y se ve la lista entera sin paginas.
+  const POR_PAGINA = params.todos === "1" ? 1000 : POR_PAGINA_NORMAL;
+  const fCon = params.con === "clases" || params.con === "alumnas" ? params.con : "";
 
   // Buscador del lado del servidor, mismo criterio que clases y sesiones.
   const q = (typeof params.q === "string" ? params.q : "").trim();
@@ -180,6 +183,8 @@ export default async function AdminProgramsPage({ searchParams }: { searchParams
   // (son pocos planes y los dias ya estan cargados).
   const categoriasDeVideo = new Map(((videosData ?? []) as { id: string; category_slugs?: string[] | null }[]).map((v) => [v.id, v.category_slugs ?? []]));
   const programs = ((programsData ?? []) as ProgramRecord[]).filter((pr) =>
+    fCon === "clases" ? programDays.some((d) => d.program_id === pr.id) : fCon === "alumnas" ? (usoPorPrograma.get(pr.id)?.empezaron ?? 0) > 0 : true
+  ).filter((pr) =>
     !fCategoriaProg ||
     programDays.some((d) => d.program_id === pr.id && d.video_id && (categoriasDeVideo.get(d.video_id) ?? []).includes(fCategoriaProg))
   );
@@ -209,9 +214,10 @@ export default async function AdminProgramsPage({ searchParams }: { searchParams
   });
   const videos = (videosData ?? []) as VideoLookup[];
   const videoById = new Map(videos.map((v) => [v.id, v]));
-  const publicados = programs.filter((p) => p.status === "published").length;
+  // Del estudio entero: con un filtro puesto, la cifra no puede cambiar.
+  const publicados = (todosLosPlanes ?? []).filter((p) => p.status === "published").length;
 
-  const hayFiltro = Boolean(q || fEstadoProg || fPlanProg || fCategoriaProg);
+  const hayFiltro = Boolean(q || fEstadoProg || fPlanProg || fCategoriaProg || fCon);
   // El estudio todavia no tiene NINGUN plan (no es lo mismo que un filtro sin
   // resultados): ahi se muestra la guia en vez de cifras en cero.
   const estudioVacio = (totalProgramas ?? 0) === 0;
@@ -275,14 +281,16 @@ export default async function AdminProgramsPage({ searchParams }: { searchParams
       ) : (
         <>
       <AdminCifras items={[
-        { label: "Planes", value: totalProgramas ?? programs.length, sub: "creados" },
-        { label: "Publicados", value: publicados, sub: "visibles para las alumnas" },
-        { label: "Días cargados", value: programDays.length, sub: "en todos los planes" },
-        { label: "Alumnas", value: totalEmpezaron, sub: "empezaron alguno" },
+        { label: "Planes", value: totalProgramas ?? programs.length, sub: "creados", href: "/admin/programs?todos=1#lista", activa: params.todos === "1" && !fEstadoProg && !fCon },
+        { label: "Publicados", value: publicados, sub: "visibles para las alumnas", href: "/admin/programs?estado=published&todos=1#lista", activa: fEstadoProg === "published" },
+        { label: "Días cargados", value: programDays.length, sub: "en todos los planes", href: "/admin/programs?con=clases&todos=1#lista", activa: fCon === "clases" },
+        { label: "Alumnas", value: totalEmpezaron, sub: "empezaron alguno", href: "/admin/programs?con=alumnas&todos=1#lista", activa: fCon === "alumnas" },
       ]} />
 
+      <div id="lista" className="ad-ancla" />
       <AdminBuscador
         action="/admin/programs"
+        filtrado={Boolean(fCon)}
         q={q}
         placeholder="Buscar por título"
         // Sugerencias mientras se escribe, como en Clases. Se busca entre TODOS
@@ -325,6 +333,7 @@ export default async function AdminProgramsPage({ searchParams }: { searchParams
             return (
               <li key={program.id} className={"apl-card apl-card--" + program.status}>
                 <div className="apl-portada">
+                  <Link href={`/admin/programs/${program.id}`} className="ad-abrir-capa" aria-hidden="true" tabIndex={-1} />
                   {(() => {
                     // Sin portada propia: la foto de la primera clase del plan.
                     const primera = days.find((d) => d.video_id);
@@ -343,7 +352,7 @@ export default async function AdminProgramsPage({ searchParams }: { searchParams
                     <span className={"apl-estado " + st.clase}><span className="apl-punto" aria-hidden="true" />{st.label}</span>
                     <span className={"apl-plan apl-plan--" + program.membership_tier_required}>Desde {tier.label}</span>
                   </div>
-                  <h2 className="apl-titulo">{program.title_i18n?.es ?? program.slug}</h2>
+                  <h2 className="apl-titulo"><Link href={`/admin/programs/${program.id}`} className="ad-abrir" style={{ textDecoration: "none" }}>{program.title_i18n?.es ?? program.slug}</Link></h2>
 
                   {/* Un cuadrito por dia: lleno si ya tiene clase. Es lo que
                       hay que mirar para saber que falta cargar. */}

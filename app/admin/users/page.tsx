@@ -9,6 +9,8 @@ import { AdminBuscador } from "@/components/admin-buscador";
 import { BuscadorDeClases } from "@/components/buscador-de-clases";
 import type { ClaseParaBuscar } from "@/src/features/admin/buscar-clases";
 import { EditarAccesos } from "@/components/editar-accesos";
+import { BotonAccion } from "@/components/boton-accion";
+import { recordarOnboardingAction } from "@/src/features/admin/ficha-actions";
 import { BotonEnviar } from "@/components/boton-enviar";
 import { requireAdmin } from "@/src/features/auth/guards";
 import { createSupabaseServerClient } from "@/src/lib/supabase/server";
@@ -27,7 +29,7 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 export const maxDuration = 60;
 
 /** Alumnas por pagina. Con 50 entra una pantalla larga sin scroll infinito. */
-const POR_PAGINA = 10;
+const POR_PAGINA_NORMAL = 10;
 
 /**
  * Filtro por plan, por URL: el panel de inicio enlaza cada cifra a su lista
@@ -90,6 +92,8 @@ export default async function AdminUsersPage({ searchParams }: { searchParams?: 
   const params = (await searchParams) ?? {};
   const success = typeof params.success === "string" ? params.success : null;
   const error = typeof params.error === "string" ? params.error : null;
+  // ?todos=1: se llega tocando una cifra, y se ve la lista entera sin paginas.
+  const POR_PAGINA = params.todos === "1" ? 1000 : POR_PAGINA_NORMAL;
 
   // Fase D: paginado. Antes traia TODOS los perfiles con sus objetivos en cada
   // carga -- una consulta que anda perfecto con 10 alumnas y se vuelve pesada
@@ -274,7 +278,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams?: 
         ].map((c) => (
           <Link
             key={c.label}
-            href={(c.filtro ? `/admin/users?plan=${c.filtro}` : "/admin/users") as never}
+            href={`/admin/users?${c.filtro ? `plan=${c.filtro}&` : ""}todos=1#lista` as never}
             className={"au-cifra" + (plan === c.filtro ? " es-activa" : "")}
             aria-current={plan === c.filtro ? "page" : undefined}
           >
@@ -321,6 +325,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams?: 
         </form>
       )}
 
+      <div id="lista" className="ad-ancla" />
       <AdminBuscador
         action="/admin/users"
         q={q}
@@ -349,10 +354,10 @@ export default async function AdminUsersPage({ searchParams }: { searchParams?: 
             return (
               <li key={profile.id} className="au-fila">
                 <div className="au-fila-cuerpo">
-                  <span className="au-ini" aria-hidden="true">{name[0]?.toUpperCase()}</span>
+                  <Link href={`/admin/users/${profile.id}` as never} className="au-ini" style={{ textDecoration: "none" }} aria-hidden="true" tabIndex={-1}>{name[0]?.toUpperCase()}</Link>
                   <div className="au-info">
                     <p className="au-nombre">
-                      {name}
+                      <Link href={`/admin/users/${profile.id}` as never} className="ad-abrir" style={{ textDecoration: "none" }}>{name}</Link>
                       {profile.is_admin && <span className="au-admin"><Shield size={11} strokeWidth={2.4} aria-hidden="true" /> Admin</span>}
                     </p>
                     <p className="au-correo">{profile.email} · desde el {joinDate}</p>
@@ -372,6 +377,18 @@ export default async function AdminUsersPage({ searchParams }: { searchParams?: 
                       {profile.onboarding_completed ? <><Check size={12} strokeWidth={3} aria-hidden="true" /> Onboarding</> : "Onboarding pendiente"}
                     </span>
                   </div>
+                  {!profile.onboarding_completed && !profile.is_admin && (
+                    <BotonAccion
+                      accion={recordarOnboardingAction}
+                      datos={{ alumnaId: profile.id }}
+                      className="au-volver"
+                      pendingLabel="Mandando…"
+                      title="Le manda un mail para que termine de completar sus datos"
+                      confirmar={`¿Mandarle a ${name} un mail para que complete el onboarding?`}
+                    >
+                      <Send size={13} strokeWidth={2.2} aria-hidden="true" /> Recordarle
+                    </BotonAccion>
+                  )}
                   {/* Sin plan: invitarla a volver desde la fila. */}
                   {volverDe.has(profile.id) && (() => {
                     const v = volverDe.get(profile.id)!;

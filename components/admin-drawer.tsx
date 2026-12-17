@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, X } from "lucide-react";
 
@@ -39,6 +39,8 @@ export function AdminDrawer({
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const disparadorRef = useRef<Element | null>(null);
+  const [montado, setMontado] = useState(false);
+  useEffect(() => setMontado(true), []);
 
   useEffect(() => {
     if (!abierto) return;
@@ -67,7 +69,8 @@ export function AdminDrawer({
     };
   }, [abierto, onCerrar]);
 
-  if (!abierto) return null;
+  // Con ?editar=<id> llega abierto desde el servidor, donde no hay document.
+  if (!abierto || !montado) return null;
 
   /*
    * POR QUE VA EN UN PORTAL

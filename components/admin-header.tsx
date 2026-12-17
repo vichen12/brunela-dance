@@ -22,6 +22,7 @@ const ROUTES: Record<string, string> = {
   "/admin/chat":          "Moderación",
   "/admin/announcements": "Anuncios",
   "/admin/packs":         "Packs",
+  "/admin/novedades":     "Novedades",
   "/admin/precios":       "Precios",
   "/admin/settings":      "Configuración",
   "/admin/portada":       "Portada",
