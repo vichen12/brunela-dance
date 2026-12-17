@@ -23,8 +23,7 @@ export default function PrivacidadPage() {
       <h2>1. Responsable del tratamiento</h2>
       <dl className="lg-datos">
         <dt>Responsable</dt><dd>{TITULAR.nombre} ({TITULAR.marca})</dd>
-        <dt>NIE</dt><dd>{TITULAR.nie}</dd>
-        <dt>Domicilio</dt><dd>{TITULAR.domicilio}</dd>
+        <dt>Identificación</dt><dd>NIE y domicilio en el <Link href="/legal/aviso-legal">Aviso legal</Link></dd>
         <dt>Contacto</dt><dd><a href={`mailto:${TITULAR.correo}`}>{TITULAR.correo}</a></dd>
       </dl>
 

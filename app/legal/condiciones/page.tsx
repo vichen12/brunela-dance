@@ -25,8 +25,9 @@ export default function CondicionesPage() {
     >
       <h2>1. Quién te presta el servicio</h2>
       <p>
-        {TITULAR.marca} es la actividad de {TITULAR.nombre}, con NIE {TITULAR.nie}{" "}
-        y domicilio en {TITULAR.domicilio}. Contacto:{" "}
+        {TITULAR.marca} es la actividad de {TITULAR.nombre}. Sus datos de
+        identificación y domicilio están en el{" "}
+        <Link href="/legal/aviso-legal">Aviso legal</Link>. Contacto:{" "}
         <a href={`mailto:${TITULAR.correo}`}>{TITULAR.correo}</a>.
       </p>
       <p>
@@ -201,8 +202,9 @@ export default function CondicionesPage() {
       <p className="lg-nota">Solo tenés que completarlo y enviarlo si querés desistir del contrato.</p>
       <div className="lg-formulario">
         <p>
-          A la atención de {TITULAR.nombre} ({TITULAR.marca}), {TITULAR.domicilio},{" "}
-          {TITULAR.correo}:
+          A la atención de {TITULAR.nombre} ({TITULAR.marca}), con el
+          domicilio que figura en el{" "}
+          <Link href="/legal/aviso-legal">Aviso legal</Link>, {TITULAR.correo}:
         </p>
         <p>
           Por la presente le comunico que desisto del contrato de prestación del

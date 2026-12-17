@@ -6,6 +6,9 @@ import { TITULAR } from "@/src/lib/legal";
 export const metadata: Metadata = {
   title: "Aviso legal · Brunela Dance Trainer",
   description: "Datos del titular de bruneladance.com y condiciones de uso del sitio.",
+  // Es la unica pagina con el NIE y el domicilio de Brunela (2026-12-17): la ley
+  // pide que esten en el sitio, no que salgan en Google.
+  robots: { index: false, follow: true },
 };
 
 export default function AvisoLegalPage() {
