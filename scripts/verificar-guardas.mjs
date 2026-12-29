@@ -62,6 +62,11 @@ const RUTAS_CON_OTRA_AUTH = new Map([
       "y si esa variable no esta configurada responde 503 en vez de quedar abierta",
   ],
   [
+    "app/api/cron/recordatorios/route.ts",
+    "la invoca el reloj de Supabase (pg_cron), no una persona: exige la clave que genero la propia base " +
+      "y compara en tiempo constante; sin la migracion responde 503",
+  ],
+  [
     "app/api/acceso/route.ts",
     "es LA PUERTA del acceso anticipado: quien la usa por definicion todavia no entro. " +
       "Comprueba la contraseña compartida en tiempo constante y no da acceso a ningun dato: " +
@@ -71,7 +76,9 @@ const RUTAS_CON_OTRA_AUTH = new Map([
 ]);
 
 /** Tablas sin policy a proposito. Vacio hoy: si alguna aparece, va con motivo. */
-const TABLAS_SIN_POLICY = new Map([]);
+const TABLAS_SIN_POLICY = new Map([
+  ["reloj_recordatorios", "guarda la clave con la que Supabase llama a /api/cron/recordatorios: no la lee nadie desde el navegador, ni la admin"],
+]);
 
 // ─── Utilidades ─────────────────────────────────────────────────────────────
 

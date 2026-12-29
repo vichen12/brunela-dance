@@ -8,6 +8,7 @@ import { conSuscripcionQueDaAcceso } from "@/src/features/studio/acceso-gratis";
 import { esFaltaDeTabla, isoAMadrid, sinRepetidas } from "@/src/features/studio/sesiones-privadas-reglas";
 import { PLAN_LABEL, esFaltaDeMigracion } from "@/src/features/studio/acceso-gratis-reglas";
 import { enviarCorreo } from "@/src/lib/email/enviar";
+import { relojActivo } from "./reloj";
 import { clavesYaEnviadas, enviarUnaVez, type PedidoDeCorreo, type ResultadoUnaVez } from "./enviar-una-vez";
 import { clasesNuevasDelCron, RESUMEN_CLASE_NUEVA_VACIO, type ResumenClaseNueva } from "./clase-nueva";
 import {
@@ -36,11 +37,12 @@ type Perfil = {
   email: string | null;
   full_name: string | null;
   is_admin: boolean;
+  membership_tier?: string | null;
   /** undefined si la columna todavia no existe (falta 20261012_clase_nueva.sql). */
   correos_desactivados?: string[] | null;
 };
 
-const COLS_PERFIL = "id, email, full_name, is_admin";
+const COLS_PERFIL = "id, email, full_name, is_admin, membership_tier";
 
 function base() {
   return getAppUrl().replace(/\/$/, "");
@@ -168,7 +170,7 @@ export const TOPE_POR_CORRIDA = 200;
 /** Presupuesto de tiempo: el resto queda para mañana (o se pierde, si es de hoy). */
 const PRESUPUESTO_MS = 45_000;
 /** Resend limita a 2 envios por segundo por cuenta. */
-const PAUSA_ENTRE_ENVIOS_MS = 600;
+export const PAUSA_ENTRE_ENVIOS_MS = 600;
 
 export type ResumenCorreosCron = {
   omitido?: string;
@@ -213,8 +215,11 @@ async function correosIndividualesDelCron(db: SupabaseClient, ahora: number): Pr
   try {
     const appUrl = base();
     const candidatos: Candidato[] = [
-      ...(await candidatosRecordatorio(db, appUrl, ahora)),
-      ...(await candidatosPrivadas(db, appUrl, ahora)),
+      // Con el reloj de Supabase andando, cada clase ya avisa un dia y una hora
+      // antes: el de la mañana queda solo de respaldo por si se para.
+      ...((await relojActivo(db, ahora))
+        ? []
+        : [...(await candidatosRecordatorio(db, appUrl, ahora)), ...(await candidatosPrivadas(db, appUrl, ahora))]),
       ...(await candidatosAccesoGratis(db, appUrl, ahora)),
       ...(await candidatosOnboarding(db, appUrl, ahora)),
     ];
@@ -455,7 +460,7 @@ async function candidatosAccesoGratis(db: SupabaseClient, appUrl: string, ahora:
   return out;
 }
 
-async function perfilesPorId(db: SupabaseClient, ids: string[]): Promise<Map<string, Perfil>> {
+export async function perfilesPorId(db: SupabaseClient, ids: string[]): Promise<Map<string, Perfil>> {
   const m = new Map<string, Perfil>();
   for (let i = 0; i < ids.length; i += 200) {
     const { data, error } = await conPreferencias<Perfil[]>((extra) =>

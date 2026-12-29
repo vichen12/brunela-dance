@@ -65,6 +65,12 @@ export const claves = {
   recordatorio: (reservaId: string) => `recordatorio:${reservaId}`,
   /** Con la fecha: si Brunela la mueve a otro dia, ese dia vuelve a avisar. */
   recordatorioPrivada: (sesionId: string, startsAtIso: string) => `recordatorio-privada:${sesionId}:${diaMadrid(startsAtIso)}`,
+  /**
+   * Los de "un dia antes" y "una hora antes". Con el instante exacto: si
+   * Brunela mueve la clase, la hora nueva vuelve a avisar.
+   */
+  recordatorioCerca: (tipo: "vivo" | "privada", id: string, startsAtIso: string, cuando: AvisoDeClase) =>
+    `recordatorio-${cuando}:${tipo}:${id}:${new Date(startsAtIso).toISOString()}`,
   invitacion: (sesionId: string, alumnaId: string) => `invitacion:${sesionId}:${alumnaId}`,
   /** Una por clase y alumna, para siempre: despublicar y volver a publicar no la repite. */
   claseNueva: (videoId: string, alumnaId: string) => `clase-nueva:${videoId}:${alumnaId}`,
@@ -135,6 +141,34 @@ export function tocaRecordatorio(startsAtIso: string, ahora = Date.now()) {
   const { desde, hasta } = rangoDeHoyEnMadrid(ahora);
   const t = Date.parse(startsAtIso);
   return t > ahora && t >= Date.parse(desde) && t < Date.parse(hasta);
+}
+
+// ─── Un dia antes y una hora antes ─────────────────────────────────────────
+// Los dispara el reloj de Supabase cada 10 minutos
+// (supabase/migrations/20261229_3_recordatorios_por_mail.sql).
+
+export type AvisoDeClase = "dia" | "hora";
+const MIN = 60_000;
+/** Hasta cuantos minutos antes sale el de "una hora": 60 + una vuelta del reloj. */
+export const MINUTOS_AVISO_HORA = 70;
+export const HORAS_AVISO_DIA = 24;
+/**
+ * El de "un dia antes" sale entre 24 y 20 horas antes. El margen cubre un reloj
+ * parado un rato; quien reserva con menos de 20 horas recibe solo el de la hora.
+ */
+export const HORAS_MINIMAS_AVISO_DIA = 20;
+
+/** Que aviso toca ahora para una clase que empieza en ese instante, o null. */
+export function avisoQueToca(startsAtIso: string, ahora = Date.now()): AvisoDeClase | null {
+  const falta = Date.parse(startsAtIso) - ahora;
+  if (falta > 0 && falta <= MINUTOS_AVISO_HORA * MIN) return "hora";
+  if (falta > HORAS_MINIMAS_AVISO_DIA * 60 * MIN && falta <= HORAS_AVISO_DIA * 60 * MIN) return "dia";
+  return null;
+}
+
+/** "Hoy" o "Mañana" segun el calendario de Madrid, no segun las horas que faltan. */
+export function hoyOManana(startsAtIso: string, ahora = Date.now()): "Hoy" | "Mañana" {
+  return diaMadrid(startsAtIso) === diaMadrid(new Date(ahora).toISOString()) ? "Hoy" : "Mañana";
 }
 
 /** "Jueves 16 de octubre" y "19:00 (hora de Madrid)", como los piden los correos. */
@@ -226,7 +260,7 @@ export type InterruptorDeCorreo = {
 export const INTERRUPTORES_DE_CORREO: readonly InterruptorDeCorreo[] = [
   { campo: "clase_nueva", titulo: "Clases nuevas", descripcion: "Un correo cuando Brunela sube una clase que podés ver.", tipos: [] },
   { campo: "anuncio", titulo: "Anuncios del estudio", descripcion: "Cuando Brunela publica un anuncio para tu plan.", tipos: ["anuncio"] },
-  { campo: "recordatorio_vivo", titulo: "Recordatorio el día de tu clase en vivo", descripcion: "Esa mañana, si reservaste lugar en una clase en vivo.", tipos: ["recordatorio_vivo"] },
+  { campo: "recordatorio_vivo", titulo: "Recordatorios de tus clases", descripcion: "Un día antes y una hora antes de tus clases en vivo y sesiones privadas, con el enlace para entrar.", tipos: ["recordatorio_vivo"] },
   { campo: "invitacion_vivo", titulo: "Invitaciones de Brunela a clases en vivo", descripcion: "Cuando Brunela te invita a una clase que no está en tu plan.", tipos: ["invitacion_vivo"] },
   { campo: "acceso_gratis", titulo: "Avisos de tu acceso gratis", descripcion: "Unos días antes de que termine, y cuando terminó.", tipos: ["gratis_por_vencer", "gratis_terminado"] },
 ];

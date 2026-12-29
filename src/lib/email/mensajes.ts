@@ -120,6 +120,51 @@ export function recordatorioClaseEnVivo(datos: DatosClaseEnVivo): CorreoArmado {
   });
 }
 
+/** Un dia antes y una hora antes, para la clase en vivo y para la privada. */
+export function recordatorioDeClase(datos: {
+  nombre?: string | null;
+  privada: boolean;
+  /** Titulo de la clase en vivo. En la privada no se manda: el titulo es de Brunela. */
+  titulo: string;
+  fecha: string;
+  hora: string;
+  cuando: "dia" | "hora";
+  dia: "Hoy" | "Mañana";
+  /** Meet o Zoom, si ya esta cargado y ella puede entrar. */
+  enlace?: string | null;
+  codigo?: string | null;
+  /** La pagina de la clase en el estudio. */
+  urlClase: string;
+}): CorreoArmado {
+  const que = datos.privada ? "tu sesión privada" : datos.titulo;
+  const horaCorta = datos.hora.slice(0, 5);
+  const asunto = datos.cuando === "hora" ? `En un rato empieza ${que} (${horaCorta})` : `${datos.dia} a las ${horaCorta}: ${que}`;
+  return armar(asunto, {
+    preheader: datos.enlace ? "Acá tenés el enlace para entrar." : `${datos.fecha} a las ${datos.hora}. Te espero.`,
+    etiqueta: datos.privada ? "Sesión privada" : "Clase en vivo",
+    titulo: datos.cuando === "hora" ? "En un rato empezamos" : `${datos.dia} nos vemos`,
+    saludo: saludo(datos.nombre),
+    parrafos: [
+      datos.enlace
+        ? "Con el botón de abajo entrás directo a la clase. Guardá este correo para tenerlo a mano."
+        : "El enlace para entrar lo vas a encontrar en tu estudio, en el botón de abajo.",
+    ],
+    detalles: [
+      { etiqueta: "Clase", valor: datos.privada ? "Sesión privada con Brunela" : datos.titulo },
+      { etiqueta: "Fecha", valor: datos.fecha },
+      { etiqueta: "Hora", valor: datos.hora },
+      ...(datos.enlace && datos.codigo ? [{ etiqueta: "Código para entrar", valor: datos.codigo }] : []),
+    ],
+    boton: datos.enlace ? { texto: "Entrar a la clase", url: datos.enlace } : { texto: "Ver mi clase", url: datos.urlClase },
+    nota: datos.privada
+      ? "¿No llegás? Respondé este correo y buscamos otro momento."
+      : "**Antes de empezar:** ropa cómoda, un espacio despejado y agua cerca. Si al final no podés venir, cancelá la reserva así otra persona aprovecha el lugar.",
+    motivo: datos.privada
+      ? "Recibiste este correo porque tenés una sesión privada agendada con Brunela. Podés apagar los recordatorios en Mi perfil."
+      : "Recibiste este correo porque reservaste lugar en esta clase en vivo. Podés apagar los recordatorios en Mi perfil.",
+  });
+}
+
 export function recordatorioOnboarding(datos: { nombre?: string | null; url: string; urlBaja?: string | null }): CorreoArmado {
   return armar("Te falta un paso para empezar 💗", {
     preheader: "Son dos minutos: contame tu nivel y qué querés trabajar.",
