@@ -1,4 +1,8 @@
-import { Cormorant_Garamond, Nunito } from "next/font/google";
+import localFont from "next/font/local";
+
+// Las fuentes viven en src/fuentes y no se bajan de Google al compilar: Google
+// a veces contesta con una direccion sin extension y next/font corta el build
+// (2026-12-29). Son todas de licencia abierta (OFL / Apache).
 
 /**
  * Tipografia del sistema (panel de alumna y de admin), redisenio "suave y
@@ -10,10 +14,10 @@ import { Cormorant_Garamond, Nunito } from "next/font/google";
  * los dos layouts del sistema, y se aplica redefiniendo --font-display y
  * --font-body dentro de .sistema (ver globals.css). La landing no se entera.
  */
-export const fuenteSistema = Nunito({
-  subsets: ["latin"],
+export const fuenteSistema = localFont({
+  src: "../fuentes/nunito.woff2",
+  weight: "400 900",
   variable: "--font-suave",
-  weight: ["400", "500", "600", "700", "800", "900"],
   display: "swap",
 });
 
@@ -24,10 +28,12 @@ export const fuenteSistema = Nunito({
  * peor, asi que el texto sigue en Nunito. Pesos hasta 700 (no hay 800/900): los
  * titulos que pedian 900 caen al 700.
  */
-export const fuenteTitulos = Cormorant_Garamond({
-  subsets: ["latin"],
+export const fuenteTitulos = localFont({
+  src: [
+    { path: "../fuentes/cormorant.woff2", weight: "500 700", style: "normal" },
+    { path: "../fuentes/cormorant-italica.woff2", weight: "500 700", style: "italic" },
+  ],
   variable: "--font-titulo",
-  weight: ["500", "600", "700"],
-  style: ["normal", "italic"],
   display: "swap",
+  adjustFontFallback: "Times New Roman",
 });

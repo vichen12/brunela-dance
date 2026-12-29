@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Bodoni_Moda, Great_Vibes, Montserrat, Roboto } from "next/font/google";
+import localFont from "next/font/local"; // locales: ver src/lib/fuente-sistema.ts
 import { Analytics } from "@vercel/analytics/next";
 import { PublicLanguageProvider } from "@/components/language-provider";
 import { GuardarReferido } from "@/components/guardar-referido";
@@ -8,9 +8,9 @@ import "./estilos/landing.css";
 import "./estilos/acceso.css";
 import { fuenteSistema, fuenteTitulos } from "@/src/lib/fuente-sistema";
 
-const bodyFont = Roboto({ subsets: ["latin"], variable: "--font-body", weight: ["400", "500", "700", "900"] });
-const displayFont = Montserrat({ subsets: ["latin"], variable: "--font-display", weight: ["500", "600", "700", "800", "900"] });
-const scriptFont = Great_Vibes({ subsets: ["latin"], variable: "--font-script", weight: "400" });
+const bodyFont = localFont({ src: "../src/fuentes/roboto.woff2", weight: "400 900", variable: "--font-body", display: "swap" });
+const displayFont = localFont({ src: "../src/fuentes/montserrat.woff2", weight: "500 900", variable: "--font-display", display: "swap" });
+const scriptFont = localFont({ src: "../src/fuentes/great-vibes.woff2", weight: "400", variable: "--font-script", display: "swap" });
 
 /**
  * Serif de titulares.
@@ -33,12 +33,14 @@ const scriptFont = Great_Vibes({ subsets: ["latin"], variable: "--font-script", 
  *    mas que descarga la visitante; la italica hace falta porque el acento de
  *    los titulares ("tecnica.") va en cursiva.
  */
-const serifFont = Bodoni_Moda({
-  subsets: ["latin"],
+const serifFont = localFont({
+  src: [
+    { path: "../src/fuentes/bodoni-moda.woff2", weight: "400 700", style: "normal" },
+    { path: "../src/fuentes/bodoni-moda-italica.woff2", weight: "400 700", style: "italic" },
+  ],
   variable: "--font-serif",
-  weight: ["400", "500", "700"],
-  style: ["normal", "italic"],
   display: "swap",
+  adjustFontFallback: "Times New Roman",
 });
 
 /*
