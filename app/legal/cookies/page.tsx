@@ -67,6 +67,11 @@ export default function CookiesPage() {
           <code>youtube-nocookie.com</code>, el modo de privacidad mejorada de
           YouTube, que no guarda cookies mientras no lo reproduzcas.
         </li>
+        <li>
+          Algunas clases traen música de Spotify o vídeos de YouTube. No se
+          cargan hasta que tocás «Escuchar» o «Ver»; desde ahí rigen las
+          políticas de esos servicios.
+        </li>
       </ul>
 
       <h2>4. Servicios externos</h2>

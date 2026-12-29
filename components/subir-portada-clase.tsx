@@ -18,9 +18,13 @@ const TIPOS = ["image/jpeg", "image/png", "image/webp", "image/avif"];
 const MAX_MB = 10;
 
 export function SubirPortadaClase({
-  name, defaultValue = "", ayudaVacio, ayudaLista, porDefecto = null, opciones = [],
+  name, defaultValue = "", ayudaVacio, ayudaLista, porDefecto = null, opciones = [], titulo = "Foto de portada", textoOpciones = "O elegí la foto de una de sus clases:", onCambio,
 }: {
-  name: string;
+  /** Sin name no manda nada en el formulario: se lee con onCambio (editor de paginas de oferta). */
+  name?: string;
+  titulo?: string;
+  textoOpciones?: string;
+  onCambio?: (url: string) => void;
   defaultValue?: string;
   ayudaVacio?: string;
   /** Texto con foto ya elegida. Por defecto habla de "la clase"; los planes de trabajo pasan el suyo. */
@@ -30,7 +34,8 @@ export function SubirPortadaClase({
   /** Fotos para elegir con un toque (en un plan: las de sus clases). url = lo que se guarda, vista = lo que se muestra. */
   opciones?: { url: string; vista: string; titulo: string }[];
 }) {
-  const [url, setUrl] = useState(defaultValue);
+  const [url, guardarUrl] = useState(defaultValue);
+  const setUrl = (u: string) => { guardarUrl(u); onCambio?.(u); };
   const [estado, setEstado] = useState<"" | "subiendo" | "error">("");
   const [progreso, setProgreso] = useState(0);
   const [error, setError] = useState("");
@@ -77,7 +82,7 @@ export function SubirPortadaClase({
       onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) subir(f); }}
     >
       <style>{CSS}</style>
-      <input type="hidden" name={name} value={url} />
+      {name && <input type="hidden" name={name} value={url} />}
       <input ref={input} type="file" accept={TIPOS.join(",")} hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) subir(f); e.target.value = ""; }} />
 
       <button type="button" className="spc-vista" onClick={() => input.current?.click()} aria-label={url ? "Cambiar la foto de portada" : "Elegir una foto de portada"}>
@@ -97,7 +102,7 @@ export function SubirPortadaClase({
       </button>
 
       <div className="spc-txt">
-        <p className="spc-titulo">Foto de portada {url && estado !== "subiendo" && <span className="spc-ok"><Check size={12} strokeWidth={3} aria-hidden="true" /> Lista</span>}</p>
+        <p className="spc-titulo">{titulo} {url && estado !== "subiendo" && <span className="spc-ok"><Check size={12} strokeWidth={3} aria-hidden="true" /> Lista</span>}</p>
         <p className="spc-ayuda">{url ? ayudaLista ?? "Es la imagen que ven las alumnas en la tarjeta de la clase." : ayudaVacio ?? "Elegí una foto horizontal. Es la que ven las alumnas en la tarjeta de la clase."}</p>
         <div className="spc-acciones">
           <button type="button" className="spc-btn" onClick={() => input.current?.click()} disabled={estado === "subiendo"}>
@@ -111,7 +116,7 @@ export function SubirPortadaClase({
         </div>
         {opciones.length > 0 && (
           <div className="spc-opciones">
-            <span className="spc-opciones-etq">O elegí la foto de una de sus clases:</span>
+            <span className="spc-opciones-etq">{textoOpciones}</span>
             <div className="spc-opciones-lista">
               {opciones.map((o) => (
                 <button

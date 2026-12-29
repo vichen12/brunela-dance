@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, BarChart3, BookOpen, Check, Clock, Dumbbell, ListOrdered } from "lucide-react";
+import { ArrowLeft, ArrowRight, BarChart3, BookOpen, Check, Clock, Dumbbell, Link2, ListOrdered } from "lucide-react";
+import { EnlacesDeClase } from "@/components/enlaces-de-clase";
+import { leerEnlaces } from "@/src/features/studio/enlaces-de-clase";
 import { notFound } from "next/navigation";
 import {
   formatDurationLabel,
@@ -149,14 +151,17 @@ export default async function VideoDetailPage({ params, searchParams }: { params
 
   const scopedQ = programId ? progressQ.eq("program_id", programId) : progressQ.is("program_id", null);
 
-  const [{ data: progress }, { data: programCtx }, { data: relatedPrograms }, profile] = await Promise.all([
+  const [{ data: progress }, { data: programCtx }, { data: relatedPrograms }, profile, { data: conEnlaces }] = await Promise.all([
     scopedQ.maybeSingle<ProgressRecord>(),
     programId
       ? supabase.from("programs").select("slug, title_i18n").eq("id", programId).maybeSingle<ProgramContext>()
       : Promise.resolve({ data: null }),
     supabase.from("program_days").select("day_number, programs!inner(slug, title_i18n)").eq("video_id", video.id),
     getCurrentProfile(user.id),
+    // Aparte: si la columna todavia no existe da error, y la ficha sigue igual.
+    supabase.from("videos").select("enlaces").eq("id", video.id).maybeSingle<{ enlaces: unknown }>(),
   ]);
+  const enlaces = leerEnlaces(conEnlaces?.enlaces);
 
   const pct = safePercent(progress?.completion_percent);
   const title = resolveI18nText(video.title_i18n);
@@ -271,6 +276,16 @@ export default async function VideoDetailPage({ params, searchParams }: { params
             </p>
             <p className="fc-desc">{description || "Brunela todavía no cargó la descripción de esta clase."}</p>
           </section>
+
+          {enlaces.length > 0 && (
+            <section className="fc-card" aria-label="Para acompañar la clase">
+              <p className="fc-card-titulo">
+                <span className="fc-burbuja" aria-hidden="true"><Link2 size={17} strokeWidth={2.2} /></span>
+                Para acompañar la clase
+              </p>
+              <EnlacesDeClase enlaces={enlaces} />
+            </section>
+          )}
 
           {programCtx && programDayNumber && (
             <div className="fc-contexto">

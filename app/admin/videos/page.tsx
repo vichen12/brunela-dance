@@ -261,7 +261,7 @@ function UploadForm({ bunnyReady, programas, materiales, categorias }: { bunnyRe
     );
   }
 
-  return <AdminVideoUpload programas={programas} materiales={materiales} categorias={categorias} />;
+  return <AdminVideoUpload programas={programas} materiales={materiales} categorias={categorias} conEnlaces={conEnlaces} />;
 }
 
 // ── Page ───────────────────────────────────────────────────────────────────────
@@ -436,6 +436,10 @@ export default async function AdminVideosPage({ searchParams }: { searchParams?:
   const SIN_UBICACION: UbicacionEnPlan[] = [];
 
   const videos = (data ?? []) as unknown as VideoRecord[];
+  // Aparte y tolerante: sin la migracion 20261229_5 la columna no existe, y la
+  // lista de clases no puede depender de eso.
+  const { data: conEnlaces, error: sinEnlaces } = await supabase.from("videos").select("id, enlaces").in("id", videos.map((v) => v.id));
+  const enlacesPorClase = new Map((conEnlaces ?? []).map((v) => [v.id as string, v.enlaces as unknown]));
   const published = publicadasCount ?? 0;
   const drafts = borradoresCount ?? 0;
 
@@ -523,7 +527,7 @@ export default async function AdminVideosPage({ searchParams }: { searchParams?:
 
       {/* Subir una clase, plegado. */}
       <AdminNueva abierto={abrirNueva} titulo="Subir una clase nueva" sub="Video, idiomas, categoría, nivel, materiales y planes">
-        <UploadForm bunnyReady={bunnyReady} programas={programas} materiales={materiales} categorias={categorias} />
+        <UploadForm bunnyReady={bunnyReady} programas={programas} materiales={materiales} categorias={categorias} conEnlaces={!sinEnlaces} />
       </AdminNueva>
 
       <div id="lista" className="ad-ancla" />
@@ -643,7 +647,7 @@ export default async function AdminVideosPage({ searchParams }: { searchParams?:
                       {/* Edicion en panel lateral: el formulario no existe en el
                           DOM hasta que se abre (con 19 clases eran ~250 controles). */}
                       <EditarClase
-                        video={video}
+                        video={sinEnlaces ? video : { ...video, enlaces: enlacesPorClase.get(video.id) ?? [] }}
                         planes={programas}
                         ubicaciones={ubicacionesPorClase.get(video.id) ?? SIN_UBICACION}
                         materiales={materiales}

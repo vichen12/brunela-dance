@@ -1,4 +1,5 @@
 "use server";
+import { guardarEnlacesDeClase } from "@/src/features/admin/guardar-enlaces";
 import { legible } from "@/src/features/admin/mensaje-legible";
 import { bunnyThumbnailUrl } from "@/src/lib/video/bunny";
 
@@ -309,12 +310,17 @@ export async function upsertVideoAction(formData: FormData) {
     redirectWithMessage("/admin/videos", "error", legible(result.error));
   }
 
+  // null = el formulario no traia el campo (la columna no existe): no se toca.
+  const enlaces = formData.get("enlaces");
+  const avisoEnlaces = result.data?.id && enlaces !== null ? await guardarEnlacesDeClase(supabase, result.data.id, enlaces) : null;
+
   // Pasa a publicada por primera vez -> aviso por mail, en after(). Volver a
   // guardar una clase que ya estaba publicada no avisa a nadie.
   if (result.data?.id && pasaAPublicada(antes?.status, parsed.data.status)) {
     const aviso = await prepararAvisoDeClaseNueva(supabase, result.data.id);
     if (aviso) after(aviso.mandar);
   }
+  if (avisoEnlaces) redirectWithMessage("/admin/videos", "error", avisoEnlaces);
   // Sin revalidatePath: la lista la refresca el panel (components/usar-refrescar.ts).
 }
 

@@ -1,5 +1,7 @@
 "use client";
 import { IdiomasDeClase } from "@/components/idiomas-de-clase";
+import { EnlacesEditor } from "@/components/enlaces-de-clase";
+import { leerEnlaces } from "@/src/features/studio/enlaces-de-clase";
 import { SubirPortadaClase } from "@/components/subir-portada-clase";
 
 import { Desplegable } from "@/components/desplegable";
@@ -73,6 +75,8 @@ export type VideoRecord = {
   bunny_video_id: string | null;
   audio_tracks: AudioTrack[];
   is_featured: boolean;
+  /** Se lee aparte: undefined = la columna todavia no existe, y no se ofrece el campo. */
+  enlaces?: unknown;
 };
 
 const inp = campoSuave;
@@ -296,6 +300,8 @@ function VideoForm({
         <div style={{ marginTop: 18 }}>
           <SubirPortadaClase name="thumbnailUrl" defaultValue={video.thumbnail_url ?? ""} />
         </div>
+
+        {video.enlaces !== undefined && <div style={{ marginTop: 22 }}><EnlacesEditor name="enlaces" inicial={leerEnlaces(video.enlaces)} /></div>}
 
       <div className="adr-acciones" style={{ marginTop: 22 }}>
         <BotonEnviar style={botonPrincipal}>

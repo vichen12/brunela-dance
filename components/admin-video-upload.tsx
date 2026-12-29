@@ -16,6 +16,7 @@ import { campoSuave, etiquetaSuave } from "@/components/admin-drawer";
 import { Film, Languages, UploadCloud } from "lucide-react";
 import { SelectorDePlanes } from "@/components/selector-de-planes";
 import { BloqueSoloParaVos } from "@/components/bloque-solo-para-vos";
+import { EnlacesEditor } from "@/components/enlaces-de-clase";
 import { SubirPortadaClase } from "@/components/subir-portada-clase";
 import {
   ESTADOS,
@@ -149,7 +150,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-export function AdminVideoUpload({ programas = [], materiales, categorias }: { programas?: PlanParaElegir[]; materiales?: Opcion[]; categorias: Opcion[] }) {
+export function AdminVideoUpload({ programas = [], materiales, categorias, conEnlaces = false }: { conEnlaces?: boolean; programas?: PlanParaElegir[]; materiales?: Opcion[]; categorias: Opcion[] }) {
   const router = useRouter();
   const abortRef = useRef<AbortController | null>(null);
   const videoIdRef = useRef<string | null>(null);
@@ -172,6 +173,8 @@ export function AdminVideoUpload({ programas = [], materiales, categorias }: { p
    */
   const [programId, setProgramId] = useState("");
   const [programDay, setProgramDay] = useState("");
+  // Cambia al terminar una subida: los enlaces son estado de React y reset() no los vacia.
+  const [vez, setVez] = useState(0);
 
   const busy = phase === "preparing" || phase === "video" || phase === "audio" || phase === "saving";
 
@@ -394,7 +397,8 @@ export function AdminVideoUpload({ programas = [], materiales, categorias }: { p
             programId: fd.get("programId") || null,
             programDayNumber: fd.get("programDayNumber") || null,
             isFeatured: fd.get("isFeatured") === "on",
-            portadaUrl: String(fd.get("portadaUrl") ?? "") || null
+            portadaUrl: String(fd.get("portadaUrl") ?? "") || null,
+            enlaces: String(fd.get("enlaces") ?? "")
           })
         });
         const finalizeJson = await finalizeRes.json();
@@ -418,6 +422,7 @@ export function AdminVideoUpload({ programas = [], materiales, categorias }: { p
         // aparece ya enganchada al plan de la anterior.
         setProgramId("");
         setProgramDay("");
+        setVez((v) => v + 1);
         setSizeErrors({});
         // Cerrar el panel y volver a la lista: la URL sin ?nueva=1 lo cierra, y
         // el aviso verde de arriba confirma. Antes era router.refresh(), que
@@ -634,6 +639,8 @@ export function AdminVideoUpload({ programas = [], materiales, categorias }: { p
       <div style={{ marginTop: 18 }}>
         <SubirPortadaClase name="portadaUrl" ayudaVacio="Opcional. Si no elegís una, la portada sale sola de un cuadro del video." />
       </div>
+
+      {conEnlaces && <div style={{ marginTop: 22 }}><EnlacesEditor key={vez} name="enlaces" /></div>}
 
       {/* Video file */}
       <div className="avu-archivo avu-archivo--video">

@@ -17,7 +17,7 @@ import {
   ChartColumn,
   LayoutGrid, Play, Grid2x2, AlignLeft, FileText, Users, CalendarDays,
   MessageCircleHeart, Shield, Megaphone, Settings, LogOut, Tag, Package, Home, Plus,
-  Lock, UserPlus, Dumbbell, Gift, PanelLeftClose, PanelLeftOpen, Sparkles } from "lucide-react";
+  Lock, UserPlus, Dumbbell, Gift, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, Sparkles } from "lucide-react";
 
 /**
  * Menú del panel de administración.
@@ -58,6 +58,7 @@ const NAV: { label: string; items: NavItem[] }[] = [
       { href: "/admin/documents",  label: "Documentos", Icon: FileText },
       { href: "/admin/packs",      label: "Packs",      Icon: Package },
       { href: "/admin/novedades",  label: "Novedades",  Icon: Sparkles },
+      { href: "/admin/ofertas",    label: "Páginas de oferta", Icon: PanelsTopLeft },
       // La portada va en Contenido y no en Ajustes a proposito: lo que se edita
       // ahi -- FAQ, trailer, certificados -- es contenido que ve la visitante,
       // no una regla de como se comporta el sistema.

@@ -1,6 +1,7 @@
 import { direccionLibre } from "@/src/lib/direccion-libre";
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
+import { guardarEnlacesDeClase } from "@/src/features/admin/guardar-enlaces";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/src/features/auth/guards";
 import { createSupabaseAdminClient } from "@/src/lib/supabase/admin";
@@ -80,7 +81,9 @@ const schema = z.object({
   /** Enganchar la clase a un plan de trabajo es opcional: casi siempre es null. */
   programId: z.string().uuid().nullable().optional(),
   programDayNumber: z.coerce.number().int().positive().nullable().optional(),
-  isFeatured: z.boolean().default(false)
+  isFeatured: z.boolean().default(false),
+  /** Lista en JSON; la limpia leerEnlaces. Nunca frena la subida. */
+  enlaces: z.string().max(20000).nullish().catch(null)
 });
 
 function buildI18n(es: string, en?: string) {
@@ -191,7 +194,8 @@ export async function POST(request: Request) {
   if (avisoCorreo) after(avisoCorreo.mandar);
   const correos = avisoCorreo?.cuantas ?? 0;
 
-  let avisoPlan: string | null = null;
+  // Aparte y sin frenar nada: el video ya subio.
+  let avisoPlan: string | null = data.enlaces ? await guardarEnlacesDeClase(supabase, result.data.id, data.enlaces) : null;
 
   if (data.programId && data.programDayNumber) {
     const fila = {
@@ -210,7 +214,7 @@ export async function POST(request: Request) {
     }
 
     if (planError) {
-      avisoPlan = `La clase se guardó, pero no se pudo agregar al plan: ${planError.message}. Se puede agregar a mano desde Planes de trabajo.`;
+      avisoPlan = `${avisoPlan ? avisoPlan + " " : ""}La clase se guardó, pero no se pudo agregar al plan: ${planError.message}. Se puede agregar a mano desde Planes de trabajo.`;
     }
   }
 

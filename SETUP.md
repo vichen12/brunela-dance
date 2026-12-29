@@ -127,6 +127,8 @@ no es el que devuelve `ls`:
                                                Brunela por clase), solo la lee la admin
 52. 20261229_3_recordatorios_por_mail.sql    <-- DESPUES de la 38 (correos_enviados). El reloj de los mails
                                                de un dia y una hora antes (pg_cron). No redefine nada
+53. 20261229_4_paginas_de_oferta.sql       <-- al final; tabla nueva (bruneladance.com/<nombre>)
+54. 20261229_5_enlaces_de_clase.sql        <-- al final; una columna en videos (Spotify, YouTube...)
 ```
 
 > **La 40 (volver al estudio) se puede correr sola, despues de la 38.** Sin
