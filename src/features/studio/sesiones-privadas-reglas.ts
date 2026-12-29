@@ -128,6 +128,33 @@ export function finDe(s: Pick<SesionPrivada, "starts_at" | "duracion_minutos">) 
   return new Date(s.starts_at).getTime() + s.duracion_minutos * 60000;
 }
 
+type Horario = Pick<SesionPrivada, "alumna_id" | "starts_at" | "duracion_minutos">;
+
+/**
+ * La primera de `existentes` que se pisa con `nueva`: misma alumna y horarios
+ * que se superponen. Una detras de la otra (16:00-17:00 y 17:00-18:00) no choca.
+ */
+export function choqueDeHorario<T extends Horario>(nueva: Horario, existentes: T[]): T | null {
+  const ini = new Date(nueva.starts_at).getTime();
+  return existentes.find((e) =>
+    e.alumna_id === nueva.alumna_id && new Date(e.starts_at).getTime() < finDe(nueva) && finDe(e) > ini) ?? null;
+}
+
+/**
+ * Una sola por alumna y hora de inicio. Si hay repetidas gana la que tiene
+ * enlace. Es para AVISAR (recordatorios, correos): los listados donde Brunela
+ * cancela muestran todas, porque ahi esconder una es no poder sacarla.
+ */
+export function sinRepetidas<T extends Pick<SesionPrivada, "alumna_id" | "starts_at" | "enlace">>(sesiones: T[]): T[] {
+  const porClave = new Map<string, T>();
+  for (const s of sesiones) {
+    const clave = `${s.alumna_id}|${new Date(s.starts_at).getTime()}`;
+    const previa = porClave.get(clave);
+    if (!previa || (!previa.enlace && s.enlace)) porClave.set(clave, s);
+  }
+  return [...porClave.values()];
+}
+
 /** Lo que se muestra: una agendada que ya termino cuenta como hecha. */
 export function estadoVisible(s: Pick<SesionPrivada, "starts_at" | "duracion_minutos" | "estado">, ahora = Date.now()): EstadoPrivada {
   if (s.estado === "agendada" && finDe(s) <= ahora) return "hecha";

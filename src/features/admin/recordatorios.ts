@@ -6,7 +6,7 @@ import { cuandoClase } from "@/src/features/studio/fecha-clase";
 import { proveedorDe, type Proveedor } from "@/src/features/studio/enlace-clase";
 import type { Notificacion } from "@/src/features/studio/notificaciones";
 import {
-  COLUMNAS_PRIVADA, cuandoPrivada, esFaltaDeTabla, finDe, proveedorDePrivada, type SesionPrivada,
+  COLUMNAS_PRIVADA, cuandoPrivada, esFaltaDeTabla, finDe, proveedorDePrivada, sinRepetidas, type SesionPrivada,
 } from "@/src/features/studio/sesiones-privadas-reglas";
 
 /**
@@ -80,7 +80,7 @@ async function privadasCercanas(supabase: Awaited<ReturnType<typeof createSupaba
     if (!esFaltaDeTabla(error)) console.error("[recordatorios] sesiones privadas:", error.message);
     return [];
   }
-  const filas = ((data ?? []) as SesionPrivada[]).filter((s) => finDe(s) > ahora);
+  const filas = sinRepetidas(((data ?? []) as SesionPrivada[]).filter((s) => finDe(s) > ahora));
   if (!filas.length) return [];
   const { data: perfiles } = await supabase.from("profiles").select("id, full_name, email").in("id", [...new Set(filas.map((s) => s.alumna_id))]);
   const nombreDe = new Map(((perfiles ?? []) as { id: string; full_name: string | null; email: string }[])

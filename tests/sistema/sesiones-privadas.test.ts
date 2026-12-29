@@ -1,9 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  claveMes, contarDelMes, cuandoPrivada, estadoVisible, inicioDelMes, isoAMadrid, madridAIso, mensajeAgendada, proximaDe,
+  choqueDeHorario, claveMes, contarDelMes, cuandoPrivada, estadoVisible, inicioDelMes, isoAMadrid, madridAIso, mensajeAgendada, proximaDe, sinRepetidas,
   validarAgenda, ventanaUnirse, type SesionPrivada,
 } from "../../src/features/studio/sesiones-privadas-reglas";
+import { diasYaRepetidos } from "../../src/features/studio/series-privadas-reglas";
+import { crearSesionesDeSeries } from "../../src/features/admin/series-privadas";
 
 /**
  * Sesiones privadas 1 a 1 (migracion 20261009_2_sesiones_privadas.sql).
@@ -144,6 +146,62 @@ describe("los recordatorios de la admin", () => {
   });
   it("ya empezada, ahora", () => {
     expect(cuandoPrivada("2026-10-16T14:50:00Z", ahora)).toMatchObject({ texto: "ahora", enCurso: true });
+  });
+});
+
+describe("no se repite la misma sesion (2026-12-29: salian dos veces en Recordatorios)", () => {
+  const a = ses({ id: "a" }); // 16:00-17:00 UTC
+  it("choca si se pisan, no si van una detras de la otra ni si es otra alumna", () => {
+    expect(choqueDeHorario(ses({ starts_at: "2026-10-16T16:00:00+00:00" }), [a])?.id).toBe("a");
+    expect(choqueDeHorario(ses({ starts_at: "2026-10-16T16:30:00Z" }), [a])?.id).toBe("a");
+    expect(choqueDeHorario(ses({ starts_at: "2026-10-16T17:00:00Z" }), [a])).toBeNull();
+    expect(choqueDeHorario(ses({ starts_at: "2026-10-16T15:00:00Z" }), [a])).toBeNull();
+    expect(choqueDeHorario(ses({ alumna_id: "b" }), [a])).toBeNull();
+  });
+
+  it("de dos iguales se avisa una, la que tiene enlace", () => {
+    const conEnlace = ses({ id: "b", enlace: "https://meet.google.com/x" });
+    const otraHora = ses({ id: "c", starts_at: "2026-10-17T16:00:00Z" });
+    expect(sinRepetidas([a, conEnlace, otraHora]).map((s) => s.id)).toEqual(["b", "c"]);
+  });
+
+  it("una repeticion que ya existe se detecta por dia y horario", () => {
+    const serie = { dia_semana: 6, hora: "15:00", duracion_minutos: 60 };
+    expect(diasYaRepetidos([5, 6], "15:00", 60, [serie])).toEqual([6]);
+    expect(diasYaRepetidos([6], "15:30", 60, [serie])).toEqual([6]);
+    expect(diasYaRepetidos([6], "16:00", 60, [serie])).toEqual([]);
+  });
+
+  /** Base de mentira: lo que "ya hay" y lo que se intento guardar. */
+  function base(yaHay: SesionPrivada[]) {
+    const guardadas: { starts_at: string }[] = [];
+    let filas = yaHay;
+    const consulta = {
+      in: () => consulta, gte: () => consulta, lte: () => consulta,
+      neq: (_c: string, v: string) => { filas = filas.filter((f) => f.estado !== v); return consulta; },
+      then: (ok: (r: unknown) => unknown) => Promise.resolve({ data: filas, error: null }).then(ok),
+    };
+    const db = { from: () => ({
+      select: () => consulta,
+      upsert: (f: { starts_at: string }[]) => { guardadas.push(...f); return { select: async () => ({ data: f, error: null }) }; },
+    }) };
+    return { db: db as never, guardadas };
+  }
+  const serie = (id: string) => ({ id, alumna_id: "a", dia_semana: 5, hora: "18:00", desde: "2026-10-12", duracion_minutos: 60, enlace: null, proveedor: null, nota: null });
+  const ahora = Date.parse("2026-10-12T08:00:00Z");
+
+  it("la serie no crea la que ya estaba agendada suelta, y dos series iguales crean una sola", async () => {
+    const libre = base([]);
+    expect(await crearSesionesDeSeries(libre.db, [serie("s1"), serie("s2")], null, ahora)).toBe(4);
+    const ocupada = base([a]);
+    expect(await crearSesionesDeSeries(ocupada.db, [serie("s1")], null, ahora)).toBe(3);
+    expect(ocupada.guardadas.map((g) => g.starts_at)).not.toContain(a.starts_at);
+  });
+
+  it("el cron no revive el horario de una suelta cancelada; agendar a mano si puede", async () => {
+    const cancelada = ses({ estado: "cancelada" });
+    expect(await crearSesionesDeSeries(base([cancelada]).db, [serie("s1")], null, ahora, true)).toBe(3);
+    expect(await crearSesionesDeSeries(base([cancelada]).db, [serie("s1")], null, ahora)).toBe(4);
   });
 });
 

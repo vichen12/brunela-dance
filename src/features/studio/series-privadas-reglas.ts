@@ -73,6 +73,18 @@ export function sesionesDeSerie(s: Pick<SeriePrivada, "dia_semana" | "hora" | "d
   return out;
 }
 
+const enMinutos = (hora: string) => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3, 5));
+
+/** Los dias en que ya hay una repeticion de esa alumna que se pisa con este horario. */
+export function diasYaRepetidos(
+  dias: number[], hora: string, duracion: number,
+  series: Pick<SeriePrivada, "dia_semana" | "hora" | "duracion_minutos">[],
+): number[] {
+  const ini = enMinutos(hora);
+  return dias.filter((d) => series.some((s) =>
+    s.dia_semana === d && enMinutos(s.hora) < ini + duracion && enMinutos(s.hora) + s.duracion_minutos > ini));
+}
+
 /** "los lunes y viernes" */
 export function diasEnTexto(dias: number[]) {
   const n = dias.map((d) => PLURAL[d]);

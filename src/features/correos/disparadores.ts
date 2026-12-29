@@ -5,7 +5,7 @@ import {
 } from "@/src/lib/email/mensajes";
 import { resolveI18nText, type I18nRecord } from "@/src/features/studio/helpers";
 import { conSuscripcionQueDaAcceso } from "@/src/features/studio/acceso-gratis";
-import { esFaltaDeTabla, isoAMadrid } from "@/src/features/studio/sesiones-privadas-reglas";
+import { esFaltaDeTabla, isoAMadrid, sinRepetidas } from "@/src/features/studio/sesiones-privadas-reglas";
 import { PLAN_LABEL, esFaltaDeMigracion } from "@/src/features/studio/acceso-gratis-reglas";
 import { enviarCorreo } from "@/src/lib/email/enviar";
 import { clavesYaEnviadas, enviarUnaVez, type PedidoDeCorreo, type ResultadoUnaVez } from "./enviar-una-vez";
@@ -369,7 +369,7 @@ async function candidatosPrivadas(db: SupabaseClient, appUrl: string, ahora: num
     if (!esFaltaDeTabla(error)) console.error("[correo] sesiones privadas de hoy:", error.message);
     return [];
   }
-  const deHoy = (data ?? []).filter((s) => tocaRecordatorio(s.starts_at, ahora));
+  const deHoy = sinRepetidas((data ?? []).filter((s) => tocaRecordatorio(s.starts_at, ahora)));
   if (deHoy.length === 0) return [];
   const perfiles = await perfilesPorId(db, [...new Set(deHoy.map((s) => s.alumna_id))]);
   return deHoy.flatMap((s): Candidato[] => {

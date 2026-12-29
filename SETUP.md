@@ -121,6 +121,8 @@ no es el que devuelve `ls`:
                                                'recordatorio_privada'). Tabla nueva con RLS
 49. 20261217_recordatorio_onboarding.sql   <-- DESPUES de la 48 (vuelve a cambiar el CHECK
                                                de tipo de correos_enviados). No redefine nada
+50. 20261229_privadas_sin_repetir.sql       <-- DESPUES de la 48. Cancela las privadas repetidas
+                                               y crea dos indices unicos. No redefine nada
 ```
 
 > **La 40 (volver al estudio) se puede correr sola, despues de la 38.** Sin

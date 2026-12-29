@@ -10,14 +10,14 @@ import { CLAVE_PLANES_PRIVADAS } from "@/src/features/studio/sesiones-privadas-c
 import { requireAdmin } from "@/src/features/auth/guards";
 import { createSupabaseAdminClient } from "@/src/lib/supabase/admin";
 import { escribirleALaAlumna } from "@/src/features/admin/chat-directo";
-import { crearSesionesDeSeries, esFaltaDeSeries } from "@/src/features/admin/series-privadas";
+import { crearSesionesDeSeries, esFaltaDeSeries, leerSeries } from "@/src/features/admin/series-privadas";
 import {
-  AVISO_FALTA_MIGRACION_SERIES, COLUMNAS_SERIE, diasElegidos, diasEnTexto, mensajeSerieAgendada, mensajeSerieEnlace, mensajeSerieTerminada,
+  AVISO_FALTA_MIGRACION_SERIES, COLUMNAS_SERIE, diasElegidos, diasEnTexto, diasYaRepetidos, mensajeSerieAgendada, mensajeSerieEnlace, mensajeSerieTerminada,
   type SeriePrivada,
 } from "@/src/features/studio/series-privadas-reglas";
 import { detectarProveedor, validarEnlace } from "@/src/features/studio/enlace-clase";
 import {
-  AVISO_FALTA_MIGRACION_PRIVADAS, esFaltaDeTabla, mensajeAgendada, mensajeCambio, mensajeCancelada, validarAgenda,
+  AVISO_FALTA_MIGRACION_PRIVADAS, choqueDeHorario, esFaltaDeTabla, fechaHoraLarga, mensajeAgendada, mensajeCambio, mensajeCancelada, validarAgenda,
 } from "@/src/features/studio/sesiones-privadas-reglas";
 
 /**
@@ -57,6 +57,31 @@ function datos(fd: FormData) {
     nota: String(fd.get("nota") ?? ""),
   };
 }
+
+/**
+ * El motivo para no agendar ahi, o null. Sin esto, tocar dos veces "Agendar" (o
+ * agendar suelta una que ya venia de una repeticion) dejaba la sesion duplicada
+ * en recordatorios, calendario y el lado de la alumna.
+ */
+async function motivoDeChoque(
+  db: ReturnType<typeof createSupabaseAdminClient>, alumnaId: string, startsAt: string, duracion: number, menosId?: string,
+): Promise<string | null> {
+  const ini = Date.parse(startsAt);
+  let c = db.from("sesiones_privadas").select("alumna_id, starts_at, duracion_minutos")
+    .eq("alumna_id", alumnaId).eq("estado", "agendada")
+    .gte("starts_at", new Date(ini - 240 * 60000).toISOString())
+    .lt("starts_at", new Date(ini + duracion * 60000).toISOString());
+  if (menosId) c = c.neq("id", menosId);
+  const { data, error } = await c;
+  if (error) return esFaltaDeTabla(error) ? AVISO_FALTA_MIGRACION_PRIVADAS : legible(error);
+  const choque = choqueDeHorario({ alumna_id: alumnaId, starts_at: startsAt, duracion_minutos: duracion }, data ?? []);
+  return choque ? yaTieneUna(choque.starts_at) : null;
+}
+
+const yaTieneUna = (iso: string) => `Ya tiene una sesión privada el ${fechaHoraLarga(iso)}. Editá o cancelá esa en vez de agendar otra encima.`;
+
+/** Dos envios a la vez pasan el control de arriba; ahi frena el indice unico. */
+const esRepetida = (e: { code?: string }) => e.code === "23505";
 
 function revalidar(alumnaId: string) {
   revalidatePath(`/admin/users/${alumnaId}`);
@@ -107,7 +132,10 @@ export async function agendarSesionPrivadaAction(fd: FormData) {
   // cada una se frena por separado).
   if (fd.get("repetir") === "semanal") {
     const { fecha, hora } = datos(fd);
-    const dias = diasElegidos(fd.getAll("dias").map(String), fecha.trim());
+    const pedidos = diasElegidos(fd.getAll("dias").map(String), fecha.trim());
+    const repetidos = diasYaRepetidos(pedidos, hora.trim(), v.ok.duracion, (await leerSeries(db, { alumnaId })) ?? []);
+    const dias = pedidos.filter((d) => !repetidos.includes(d));
+    if (dias.length === 0) ir(destino, "error", `Ya tiene una sesión que se repite ${diasEnTexto(repetidos)} en ese horario.`);
     const { data: series, error: errSerie } = await db.from("sesiones_privadas_series").insert(dias.map((dia) => ({
       alumna_id: alumnaId,
       dia_semana: dia,
@@ -119,7 +147,7 @@ export async function agendarSesionPrivadaAction(fd: FormData) {
       nota: v.ok.nota,
       created_by: user.id,
     }))).select(COLUMNAS_SERIE);
-    if (errSerie) ir(destino, "error", esFaltaDeSeries(errSerie) ? AVISO_FALTA_MIGRACION_SERIES : legible(errSerie));
+    if (errSerie) ir(destino, "error", esFaltaDeSeries(errSerie) ? AVISO_FALTA_MIGRACION_SERIES : esRepetida(errSerie) ? "Esa repetición ya estaba agendada." : legible(errSerie));
 
     let falloCrear: string | null = null;
     try { await crearSesionesDeSeries(db, (series ?? []) as SeriePrivada[], user.id); }
@@ -128,8 +156,12 @@ export async function agendarSesionPrivadaAction(fd: FormData) {
     revalidar(alumnaId);
     if (falloCrear) ir(destino, "error", "La repetición quedó guardada, pero las sesiones van a aparecer recién mañana: " + falloCrear);
     if (falloChat) ir(destino, "error", "Las sesiones quedaron agendadas, pero no se le pudo avisar por el chat: " + falloChat);
-    ir(destino, "success", `Listo: todos ${diasEnTexto(dias)} a las ${hora.trim()}. Le avisamos por su chat privado.`);
+    ir(destino, "success", `Listo: todos ${diasEnTexto(dias)} a las ${hora.trim()}. Le avisamos por su chat privado.` +
+      (repetidos.length ? ` (${diasEnTexto(repetidos)} ya estaban agendados.)` : ""));
   }
+
+  const choque = await motivoDeChoque(db, alumnaId, v.ok.startsAt, v.ok.duracion);
+  if (choque) ir(destino, "error", choque);
 
   const { error } = await db.from("sesiones_privadas").insert({
     alumna_id: alumnaId,
@@ -141,7 +173,7 @@ export async function agendarSesionPrivadaAction(fd: FormData) {
     estado: "agendada",
     created_by: user.id,
   });
-  if (error) ir(destino, "error", esFaltaDeTabla(error) ? AVISO_FALTA_MIGRACION_PRIVADAS : legible(error));
+  if (error) ir(destino, "error", esFaltaDeTabla(error) ? AVISO_FALTA_MIGRACION_PRIVADAS : esRepetida(error) ? yaTieneUna(v.ok.startsAt) : legible(error));
 
   const fallo = await medir("agendar privada: aviso por chat", escribirleALaAlumna(db, user.id, alumnaId, mensajeAgendada(v.ok.startsAt, !!v.ok.enlace)));
   revalidar(alumnaId);
@@ -171,6 +203,10 @@ export async function editarSesionPrivadaAction(fd: FormData) {
     ir(destino, "error", "La nueva fecha ya pasó. Elegí un día y una hora que todavía no hayan llegado.");
   }
 
+  // Solo al mover: una que ya estaba repetida se tiene que poder editar igual.
+  const choque = cambioFecha ? await motivoDeChoque(db, actual.alumna_id as string, v.ok.startsAt, v.ok.duracion, id) : null;
+  if (choque) ir(destino, "error", choque);
+
   const { error } = await db.from("sesiones_privadas").update({
     starts_at: v.ok.startsAt,
     duracion_minutos: v.ok.duracion,
@@ -178,7 +214,7 @@ export async function editarSesionPrivadaAction(fd: FormData) {
     proveedor: v.ok.proveedor,
     nota: v.ok.nota,
   }).eq("id", id);
-  if (error) ir(destino, "error", legible(error));
+  if (error) ir(destino, "error", esRepetida(error) ? yaTieneUna(v.ok.startsAt) : legible(error));
 
   const enlaceNuevo = !!v.ok.enlace && v.ok.enlace !== actual.enlace;
   const futura = Date.parse(v.ok.startsAt) + v.ok.duracion * 60000 > Date.now();
