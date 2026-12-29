@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { conAccionesEnteras, esAccion } from "../../src/lib/accion-entera";
+import { conAccionesEnteras, esAccion, esNavegacion } from "../../src/lib/accion-entera";
 
 describe("respuesta entera de las server actions", () => {
   it("reconoce solo los POST de una action", () => {
@@ -16,5 +16,15 @@ describe("respuesta entera de las server actions", () => {
   it("lo demas pasa sin tocar", async () => {
     const original = new Response("x");
     expect(await conAccionesEnteras(async () => original)("/x")).toBe(original);
+  });
+  it("al navegar tambien va entera, y conserva la direccion final (redirect al login)", async () => {
+    expect(esNavegacion({ headers: { rsc: "1" } })).toBe(true);
+    expect(esNavegacion({ headers: { rsc: "1", "next-router-prefetch": "1" } })).toBe(false);
+    expect(esNavegacion({ headers: { accept: "x" } })).toBe(false);
+    const original = new Response("datos");
+    Object.defineProperty(original, "url", { value: "https://b/login" });
+    Object.defineProperty(original, "redirected", { value: true });
+    const r = await conAccionesEnteras(async () => original)("/dashboard", { headers: { RSC: "1" } });
+    expect([r.url, r.redirected, await r.text()]).toEqual(["https://b/login", true, "datos"]);
   });
 });

@@ -867,13 +867,24 @@ const CSS_BIBLIOTECA = `
   position: absolute; inset: 0; border-radius: 99px; background: #fff;
   box-shadow: 0 1px 2px rgba(150,80,70,.08), 0 6px 14px -6px rgba(176,70,70,.3);
 }
+/* La fila de categorias se corre al costado: flecha y degradado SOLO en la
+   punta donde queda algo por ver (TiraConFlechas, components/biblioteca-motion). */
+.bib-tira { --i: 0px; --d: 0px; position: relative; flex: 1 1 260px; min-width: 0; max-width: 100%; }
+.bib-tira.hay-izq { --i: 76px; }
+.bib-tira.hay-der { --d: 76px; }
 .bib-pildoras {
-  display: flex; gap: 8px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none;
-  /* El ultimo chip tiene que poder salir del degradado de la derecha: sin el
-     relleno final, quedaba siempre medio borrado aunque se llegara al final. */
-  padding: 4px 36px 8px 2px; -webkit-mask-image: linear-gradient(to right, #000 92%, transparent);
-  mask-image: linear-gradient(to right, #000 92%, transparent);
+  display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 4px 2px 8px;
+  -webkit-mask-image: linear-gradient(to right, transparent calc(var(--i) * .5), #000 var(--i), #000 calc(100% - var(--d)), transparent calc(100% - var(--d) * .5));
+  mask-image: linear-gradient(to right, transparent calc(var(--i) * .5), #000 var(--i), #000 calc(100% - var(--d)), transparent calc(100% - var(--d) * .5));
 }
+.bib-flecha {
+  position: absolute; top: 50%; margin-top: -24px; width: 44px; height: 44px; border-radius: 50%; z-index: 1;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer; border: 0;
+  background: var(--pink); color: #fff; box-shadow: 0 10px 18px -10px rgba(230,79,85,.9); transition: background .2s, transform .3s var(--curva);
+}
+.bib-flecha:hover { background: var(--pink-mid); transform: scale(1.06); }
+.bib-flecha--izq { left: 0; }
+.bib-flecha--der { right: 0; }
 .bib-pildoras::-webkit-scrollbar { display: none; }
 .bib-pildora {
   position: relative; flex-shrink: 0; padding: 9px 17px; border-radius: 99px; text-decoration: none;
@@ -1006,7 +1017,7 @@ const CSS_BIBLIOTECA = `
      ancho y la fila de categorias medía 1086 px en un celular de 390: las
      ultimas quedaban fuera de la pantalla, sin forma de llegar (2026-10-27). */
   .bib-nav { flex-direction: column; align-items: stretch; flex-wrap: nowrap; }
-  .bib-pildoras { max-width: 100%; }
+  .bib-tira { flex: none; width: 100%; }
   .bib-seg { align-self: flex-start; }
   .bib-grilla { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; }
 }
