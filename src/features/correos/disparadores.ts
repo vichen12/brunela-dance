@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getAppUrl } from "@/src/lib/env";
 import {
-  accesoGratisPorVencer, accesoGratisTerminado, avisoAdminNuevaAlta, bienvenidaAlumna, invitacionAClaseEnVivo, recordatorioClaseEnVivo, recordatorioOnboarding, recordatorioSesionPrivada,
+  accesoGratisPorVencer, accesoGratisTerminado, avisoAdminNuevaAlta, bienvenidaAlumna, invitacionAClaseEnVivo, recordatorioClaseEnVivo, recordatorioOnboarding, recordatorioSesionPrivada, sesionPrivadaAgendada,
 } from "@/src/lib/email/mensajes";
 import { resolveI18nText, type I18nRecord } from "@/src/features/studio/helpers";
 import { conSuscripcionQueDaAcceso } from "@/src/features/studio/acceso-gratis";
@@ -151,6 +151,45 @@ export async function enviarInvitacion(
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
     console.error("[correo] invitacion:", error);
+    return { estado: "fallo", error };
+  }
+}
+
+/**
+ * Al agendar una sesion privada. Una suelta: `inicio`. La que se repite todas
+ * las semanas: un solo correo, con los dias en `semanal`. Se apaga con
+ * "Recordatorios de tus clases" en Mi perfil.
+ */
+export async function enviarPrivadaAgendada(
+  db: SupabaseClient,
+  alumnaId: string,
+  s: { id: string; inicio: string; conEnlace: boolean; semanal?: string }
+): Promise<ResultadoUnaVez | { estado: "omitido"; motivo: string }> {
+  try {
+    const p = await perfil(db, alumnaId);
+    if (!p?.email) return { estado: "omitido", motivo: "sin correo" };
+    if (tipoDesactivado(p.correos_desactivados, "recordatorio_vivo")) return { estado: "omitido", motivo: "apago los avisos de sus clases" };
+    const { fecha, hora } = fechaYHoraDeClase(s.inicio);
+    return await enviarUnaVez(
+      {
+        clave: claves.privadaAgendada(s.id),
+        tipo: "recordatorio_privada",
+        alumnaId: p.id,
+        para: p.email,
+        correo: sesionPrivadaAgendada({
+          nombre: p.full_name,
+          fecha: s.semanal ? `Todos ${s.semanal}` : fecha,
+          hora,
+          desde: s.semanal ? fecha : null,
+          conEnlace: s.conEnlace,
+          urlSesiones: `${base()}/dashboard/sesiones-privadas`,
+        }),
+      },
+      { db }
+    );
+  } catch (e) {
+    const error = e instanceof Error ? e.message : String(e);
+    console.error("[correo] privada agendada:", error);
     return { estado: "fallo", error };
   }
 }

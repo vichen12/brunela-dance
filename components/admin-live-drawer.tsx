@@ -76,6 +76,7 @@ const CSS = `
 .lvf .adr-avanzado-flecha { color: var(--muted); transition: transform .3s; }
 .lvf .adr-avanzado[open] .adr-avanzado-flecha { transform: rotate(180deg); }
 .lvf .adr-avanzado-cuerpo { padding: 2px 16px 16px; display: grid; gap: 12px; }
+.lvf-aviso { margin: 14px 0 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
 .lvf-prov { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; margin-top: 2px; padding: 4px 11px; border-radius: 99px; background: var(--rubor); color: var(--pink-deep); font-size: 12px; font-weight: 800; }
 .lvf-pie { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 6px; }
 .lvf-pie .pf-borrar { margin-left: 0; }
@@ -276,6 +277,9 @@ export function LiveForm({ session, onGuardado, redirectTo }: { session?: LiveSe
           />
         </BloqueAvanzado>
 
+      {session?.status !== "scheduled" && (
+        <p className="lvf-aviso">Cuando la pongas en <strong>Publicada</strong>, les llega un mail a las alumnas que la pueden ver. En borrador no se avisa a nadie.</p>
+      )}
       <div className="lvf-pie">
         <button type="submit" className="pf-guardar">
           <Check size={16} strokeWidth={2.4} aria-hidden="true" /> {isNew ? "Crear sesión" : "Guardar cambios"}

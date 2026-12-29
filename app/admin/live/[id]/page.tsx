@@ -27,6 +27,8 @@ import { createSupabaseServerClient } from "@/src/lib/supabase/server";
 import { firmarDescarga } from "@/src/lib/documents/storage";
 
 export const dynamic = "force-dynamic";
+// El mail de clase programada sale en after(), por lotes (clase-en-vivo.ts).
+export const maxDuration = 60;
 
 /**
  * Perfil de UNA sesion en vivo, para Brunela.

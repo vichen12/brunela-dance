@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getAppUrl } from "../../lib/env";
 import { enviarLote, type CorreoAEnviar, type ResultadoLote } from "../../lib/email/enviar";
-import { claseNueva } from "../../lib/email/mensajes";
+import { claseNueva, type CorreoArmado } from "../../lib/email/mensajes";
 import { portadaPublicaDeClase } from "../../lib/video/portada-publica";
 import { resolveI18nText, type I18nRecord } from "../studio/helpers";
 import { avisarFaltaMigracion, clavesYaEnviadas } from "./enviar-una-vez";
@@ -80,6 +80,9 @@ const COLS_DESTINATARIA = "id, email, full_name, is_admin, membership_tier, mark
 const PAGINA = 1000; // el maximo de filas que devuelve PostgREST por pedido
 const PAUSA_ENTRE_LOTES_MS = 600;
 
+/** Un aviso ya armado, listo para salir en un lote. */
+export type PedidoEnLote = { clave: string; alumnaId: string; para: string; urlBaja: string; correo: CorreoArmado };
+
 /**
  * Quienes van a recibir el aviso de esta clase. null si la clase no existe o
  * no esta publicada. LANZA si una consulta falla: quien llama decide (y nunca
@@ -156,7 +159,7 @@ export async function prepararClaseNueva(db: SupabaseClient, videoId: string): P
   return { video, destinatarias };
 }
 
-type DepsClaseNueva = {
+export type DepsClaseNueva = {
   /** Inyectable para las pruebas. Por defecto, /emails/batch de Resend. */
   enviar?: (correos: CorreoAEnviar[]) => Promise<ResultadoLote>;
   presupuestoMs?: number;
@@ -169,17 +172,47 @@ function duracionLegible(segundos: number | null) {
   return `${Math.max(1, Math.round(segundos / 60))} min`;
 }
 
+/** Manda el aviso a la lista ya preparada. Nunca lanza. */
+export async function mandarClaseNueva(
+  db: SupabaseClient,
+  prep: ClaseNuevaPreparada,
+  deps: DepsClaseNueva = {}
+): Promise<ResumenClaseNueva> {
+  const appUrl = (deps.appUrl ?? base()).replace(/\/$/, "");
+  const { video } = prep;
+  const titulo = resolveI18nText(video.title_i18n) || "Clase nueva";
+  const urlClase = urlDeClaseGrabada(appUrl, video.slug);
+  const portada = portadaPublicaDeClase(video);
+  const duracion = duracionLegible(video.duration_seconds);
+  const pedidos = prep.destinatarias
+    .filter((d) => d.email?.trim())
+    .map((d) => {
+      const urlBaja = urlDeBaja(appUrl, d.unsubscribe_token);
+      return {
+        clave: claves.claseNueva(video.id, d.id),
+        alumnaId: d.id,
+        para: d.email!.trim(),
+        urlBaja,
+        correo: claseNueva({ nombre: d.full_name, titulo, urlClase, portada, duracion, urlBaja }),
+      };
+    });
+  return mandarEnLotes(db, pedidos, `clase nueva ${video.id}`, deps);
+}
+
 /**
- * Manda el aviso a la lista ya preparada. Nunca lanza.
+ * El envio por lotes, compartido con el aviso de clase en vivo
+ * (clase-en-vivo.ts). Se registra como 'clase_nueva': las dos son "hay una
+ * clase nueva para vos" y las apaga el mismo interruptor. Nunca lanza.
  *
  * NUNCA DOS VECES, en lote: se reservan las claves del lote con UN insert
  * "on conflict do nothing" que devuelve solo las filas que inserto. Las que no
  * volvieron ya estaban (otro after(), el cron): no se mandan. Bien -> se
  * guardan los ids de Resend. Mal -> se liberan las reservas para reintentar.
  */
-export async function mandarClaseNueva(
+export async function mandarEnLotes(
   db: SupabaseClient,
-  prep: ClaseNuevaPreparada,
+  pedidos: PedidoEnLote[],
+  etiqueta: string,
   deps: DepsClaseNueva = {}
 ): Promise<ResumenClaseNueva> {
   const resumen: ResumenClaseNueva = { ...RESUMEN_CLASE_NUEVA_VACIO };
@@ -188,27 +221,7 @@ export async function mandarClaseNueva(
   const presupuesto = deps.presupuestoMs ?? 40_000;
   const pausa = deps.pausaMs ?? PAUSA_ENTRE_LOTES_MS;
   try {
-    if (prep.destinatarias.length === 0) return resumen;
-    const appUrl = (deps.appUrl ?? base()).replace(/\/$/, "");
-    const { video } = prep;
-    const titulo = resolveI18nText(video.title_i18n) || "Clase nueva";
-    const urlClase = urlDeClaseGrabada(appUrl, video.slug);
-    const portada = portadaPublicaDeClase(video);
-    const duracion = duracionLegible(video.duration_seconds);
-
-    const pedidos = prep.destinatarias
-      .filter((d) => d.email?.trim())
-      .map((d) => {
-        const urlBaja = urlDeBaja(appUrl, d.unsubscribe_token);
-        return {
-          clave: claves.claseNueva(video.id, d.id),
-          alumnaId: d.id,
-          para: d.email!.trim(),
-          urlBaja,
-          correo: claseNueva({ nombre: d.full_name, titulo, urlClase, portada, duracion, urlBaja }),
-        };
-      });
-
+    if (pedidos.length === 0) return resumen;
     const hechas = await clavesYaEnviadas(db, pedidos.map((p) => p.clave));
     if (!hechas) return { ...resumen, omitido: `falta la migracion ${MIGRACION_CORREOS}` };
     const nuevos = pedidos.filter((p) => !hechas.has(p.clave));
@@ -286,7 +299,7 @@ export async function mandarClaseNueva(
     resumen.fallos++;
   }
   console.log(
-    `[correo] clase nueva ${prep.video.id}: ${resumen.enviados} enviados, ${resumen.yaEnviados} ya enviados, ` +
+    `[correo] ${etiqueta}: ${resumen.enviados} enviados, ${resumen.yaEnviados} ya enviados, ` +
       `${resumen.fallos} fallos, ${resumen.pendientes} pendientes${resumen.omitido ? ` (${resumen.omitido})` : ""}`
   );
   return resumen;

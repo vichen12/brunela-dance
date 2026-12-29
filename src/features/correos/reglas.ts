@@ -74,6 +74,10 @@ export const claves = {
   invitacion: (sesionId: string, alumnaId: string) => `invitacion:${sesionId}:${alumnaId}`,
   /** Una por clase y alumna, para siempre: despublicar y volver a publicar no la repite. */
   claseNueva: (videoId: string, alumnaId: string) => `clase-nueva:${videoId}:${alumnaId}`,
+  /** Una por clase en vivo y alumna: volver a publicarla no la repite. */
+  vivoProgramado: (sesionId: string, alumnaId: string) => `vivo-programado:${sesionId}:${alumnaId}`,
+  /** Al agendar una privada (o una repeticion semanal: el id de su primera serie). */
+  privadaAgendada: (id: string) => `privada-agendada:${id}`,
   /** Una por alumna y DIA (Madrid). Los 14 dias entre una y otra los mira motivoNoRecibeVolver. */
   volver: (alumnaId: string, ahoraIso: string) => `volver:${alumnaId}:${diaMadrid(ahoraIso)}`,
   /** Una por anuncio y alumna, para siempre. */
@@ -258,9 +262,9 @@ export type InterruptorDeCorreo = {
 
 /** Los interruptores de Mi perfil. "Acceso gratis" apaga los dos avisos juntos. */
 export const INTERRUPTORES_DE_CORREO: readonly InterruptorDeCorreo[] = [
-  { campo: "clase_nueva", titulo: "Clases nuevas", descripcion: "Un correo cuando Brunela sube una clase que podés ver.", tipos: [] },
+  { campo: "clase_nueva", titulo: "Clases nuevas", descripcion: "Un correo cuando Brunela sube una clase o programa una en vivo que podés ver.", tipos: [] },
   { campo: "anuncio", titulo: "Anuncios del estudio", descripcion: "Cuando Brunela publica un anuncio para tu plan.", tipos: ["anuncio"] },
-  { campo: "recordatorio_vivo", titulo: "Recordatorios de tus clases", descripcion: "Un día antes y una hora antes de tus clases en vivo y sesiones privadas, con el enlace para entrar.", tipos: ["recordatorio_vivo"] },
+  { campo: "recordatorio_vivo", titulo: "Recordatorios de tus clases", descripcion: "Cuando Brunela te agenda una sesión privada, un día antes y una hora antes de tus clases en vivo y sesiones privadas, con el enlace para entrar.", tipos: ["recordatorio_vivo"] },
   { campo: "invitacion_vivo", titulo: "Invitaciones de Brunela a clases en vivo", descripcion: "Cuando Brunela te invita a una clase que no está en tu plan.", tipos: ["invitacion_vivo"] },
   { campo: "acceso_gratis", titulo: "Avisos de tu acceso gratis", descripcion: "Unos días antes de que termine, y cuando terminó.", tipos: ["gratis_por_vencer", "gratis_terminado"] },
 ];
@@ -366,6 +370,11 @@ export function urlDeClaseGrabada(appUrl: string, slug: string) {
 /** El enlace de baja. El token es de un solo proposito (20260803_marketing_consent.sql). */
 export function urlDeBaja(appUrl: string, token: string) {
   return `${appUrl.replace(/\/$/, "")}/baja?token=${encodeURIComponent(token)}`;
+}
+
+/** ¿Hay que avisar que esta clase en vivo quedo programada? Solo al publicarla, y si no empezo. */
+export function avisaVivoProgramado(antes: string | null | undefined, despues: string, startsAtIso: string, ahora = Date.now()) {
+  return despues === "scheduled" && antes !== "scheduled" && Date.parse(startsAtIso) > ahora;
 }
 
 /** El agregado al cartel de exito del panel (lo usa tambien el formulario de subida, en el navegador). */

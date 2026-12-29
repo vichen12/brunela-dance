@@ -3,9 +3,12 @@
 import { legible } from "@/src/features/admin/mensaje-legible";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { requireAdmin } from "@/src/features/auth/guards";
 import { createSupabaseAdminClient } from "@/src/lib/supabase/admin";
 import { avisoDelCorreo, enviarInvitacion } from "@/src/features/correos/disparadores";
+import { prepararAvisoDeVivo } from "@/src/features/correos/clase-en-vivo";
+import { avisaVivoProgramado, avisoDeClaseNueva } from "@/src/features/correos/reglas";
 import { detectarProveedor, validarEnlace } from "@/src/features/studio/enlace-clase";
 import { madridAIso, ZONA_ESTUDIO } from "@/src/features/studio/sesiones-privadas-reglas";
 import { direccionLibre } from "@/src/lib/direccion-libre";
@@ -45,6 +48,17 @@ function enMadrid(valor: FormDataEntryValue | null): string | null {
   return madridAIso(fecha ?? "", (hora ?? "").slice(0, 5));
 }
 
+
+/**
+ * Si este guardado la publico, deja el mail a las alumnas para despues de
+ * responder (Brunela no espera) y devuelve el agregado al cartel.
+ */
+async function avisarSiSePublico(db: ReturnType<typeof createSupabaseAdminClient>, id: string, antes: string | null | undefined, despues: string, startsAt: string) {
+  if (!avisaVivoProgramado(antes, despues, startsAt)) return "";
+  const aviso = await prepararAvisoDeVivo(db, id);
+  if (aviso) after(aviso.mandar);
+  return avisoDeClaseNueva(aviso?.cuantas);
+}
 
 /**
  * Acciones de las sesiones en vivo.
@@ -131,6 +145,7 @@ export async function createLiveSessionAction(fd: FormData) {
     .single());
 
   if (error) redirect(`/admin/live?error=${encodeURIComponent(legible(error))}` as never);
+  const avisoMail = session ? await avisarSiSePublico(supabase, session.id as string, null, status, startsAt!) : "";
 
   // El enlace puede ser de Zoom, de Meet o de otro lado: el proveedor sale de
   // la URL (src/features/studio/enlace-clase.ts). Antes se guardaba "zoom" fijo.
@@ -151,7 +166,7 @@ export async function createLiveSessionAction(fd: FormData) {
 
   revalidatePath("/admin/live", "layout");
   revalidatePath("/dashboard/live");
-  redirect("/admin/live?success=Sesión+creada" as never);
+  conMensaje("/admin/live", "success", avisoMail ? "Sesión creada." + avisoMail : "Sesión creada");
 }
 
 export async function updateLiveSessionAction(fd: FormData) {
@@ -168,6 +183,7 @@ export async function updateLiveSessionAction(fd: FormData) {
   const planes = planesDelFormulario(fd);
   if (planes.length === 0) conMensaje(volverA(fd), "error", "Elegí al menos un plan que pueda ver la sesión.");
 
+  const { data: antes } = await supabase.from("live_sessions").select("status").eq("id", id).maybeSingle<{ status: string }>();
   const { error } = await conPlanes(planes, (extra) => supabase
     .from("live_sessions")
     .update({
@@ -187,6 +203,8 @@ export async function updateLiveSessionAction(fd: FormData) {
     .eq("id", id));
 
   if (error) conMensaje(volverA(fd), "error", legible(error));
+  // Sin saber como estaba no se avisa: peor seria escribirles a todas por un retoque.
+  const avisoMail = antes ? await avisarSiSePublico(supabase, id, antes.status, status, startsAt!) : "";
 
   const joinUrl = String(fd.get("zoomJoinUrl") ?? "").trim();
   if (joinUrl) {
@@ -208,7 +226,7 @@ export async function updateLiveSessionAction(fd: FormData) {
 
   revalidatePath("/admin/live", "layout");
   revalidatePath("/dashboard/live");
-  conMensaje(volverA(fd), "success", "Sesión actualizada");
+  conMensaje(volverA(fd), "success", avisoMail ? "Sesión actualizada." + avisoMail : "Sesión actualizada");
 }
 
 export async function deleteLiveSessionAction(fd: FormData) {
@@ -352,10 +370,12 @@ export async function updateStatusAction(fd: FormData) {
   const status = fd.get("status") as string;
   const update: Record<string, unknown> = { status };
   if (status === "scheduled") update.published_at = new Date().toISOString();
+  const { data: antes } = await supabase.from("live_sessions").select("status, starts_at").eq("id", id).maybeSingle<{ status: string; starts_at: string }>();
   const { error } = await supabase.from("live_sessions").update(update).eq("id", id);
   // Antes el error se ignoraba y decia "Estado actualizado" igual.
   if (error) conMensaje(volverA(fd), "error", legible(error, "cambiar el estado de la sesión"));
+  const avisoMail = antes ? await avisarSiSePublico(supabase, id, antes.status, status, antes.starts_at) : "";
   revalidatePath("/admin/live", "layout");
   revalidatePath("/dashboard/live");
-  conMensaje(volverA(fd), "success", status === "canceled" ? "Sesión cancelada" : "Estado actualizado");
+  conMensaje(volverA(fd), "success", status === "canceled" ? "Sesión cancelada" : avisoMail ? "Estado actualizado." + avisoMail : "Estado actualizado");
 }

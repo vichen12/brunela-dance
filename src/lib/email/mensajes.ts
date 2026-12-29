@@ -120,6 +120,68 @@ export function recordatorioClaseEnVivo(datos: DatosClaseEnVivo): CorreoArmado {
   });
 }
 
+/** Cuando Brunela publica una clase en vivo: a todas las que la pueden ver. */
+export function claseEnVivoProgramada(datos: DatosClaseEnVivo & {
+  urlClase: string;
+  /** "Lunes 5 de enero, 10:00 (hora de Madrid)", solo si todavia no abrieron. */
+  abrenReservas?: string | null;
+  urlBaja: string;
+}): CorreoArmado {
+  return armar(`Nueva clase en vivo: ${datos.titulo}`, {
+    preheader: `${datos.fecha} a las ${datos.hora}. Reservá tu lugar.`,
+    etiqueta: "Clase en vivo",
+    titulo: "Programé una clase en vivo",
+    saludo: saludo(datos.nombre),
+    parrafos: [
+      datos.abrenReservas
+        ? "Ya tiene día y hora. Anotala, y cuando abran las reservas guardá tu lugar."
+        : "Ya tiene día y hora. Si querés venir, **reservá tu lugar** desde el botón de abajo.",
+    ],
+    detalles: [
+      { etiqueta: "Clase", valor: datos.titulo },
+      { etiqueta: "Fecha", valor: datos.fecha },
+      { etiqueta: "Hora", valor: datos.hora },
+      ...(datos.abrenReservas ? [{ etiqueta: "Reservas desde", valor: datos.abrenReservas }] : []),
+    ],
+    boton: { texto: datos.abrenReservas ? "Ver la clase" : "Reservar mi lugar", url: datos.urlClase },
+    motivo: "Recibiste este correo porque tenés una cuenta en Brunela Dance y podés participar de esta clase.",
+    baja: { texto: "No quiero más avisos de clases nuevas", url: datos.urlBaja },
+  });
+}
+
+/** Al agendar una sesion privada, suelta o que se repite todas las semanas. */
+export function sesionPrivadaAgendada(datos: {
+  nombre?: string | null;
+  /** "Jueves 16 de octubre" o "Todos los lunes y miércoles". */
+  fecha: string;
+  hora: string;
+  /** Solo en la que se repite: la fecha desde la que empieza. */
+  desde?: string | null;
+  conEnlace: boolean;
+  urlSesiones: string;
+}): CorreoArmado {
+  const semanal = !!datos.desde;
+  return armar(semanal ? "Te agendé tus sesiones privadas" : `Te agendé una sesión privada: ${datos.fecha}`, {
+    preheader: `${datos.fecha} a las ${datos.hora}.`,
+    etiqueta: "Sesión privada",
+    titulo: semanal ? "Ya tenés tus sesiones agendadas" : "Ya tenés tu sesión agendada",
+    saludo: saludo(datos.nombre),
+    parrafos: [
+      datos.conEnlace
+        ? "El enlace para entrar ya está en tu estudio, en Sesiones privadas."
+        : "El enlace para entrar lo vas a encontrar en tu estudio, en Sesiones privadas, antes de empezar.",
+    ],
+    detalles: [
+      { etiqueta: semanal ? "Días" : "Fecha", valor: datos.fecha },
+      { etiqueta: "Hora", valor: datos.hora },
+      ...(datos.desde ? [{ etiqueta: "Desde", valor: datos.desde }] : []),
+    ],
+    boton: { texto: semanal ? "Ver mis sesiones" : "Ver mi sesión", url: datos.urlSesiones },
+    nota: "¿No te queda bien ese horario? Respondé este correo y buscamos otro momento.",
+    motivo: "Recibiste este correo porque Brunela te agendó una sesión privada. Podés apagar estos avisos en Mi perfil.",
+  });
+}
+
 /** Un dia antes y una hora antes, para la clase en vivo y para la privada. */
 export function recordatorioDeClase(datos: {
   nombre?: string | null;

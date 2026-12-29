@@ -9,10 +9,11 @@ import { normalizarPlanes } from "@/src/features/studio/planes-de-sesion";
 import { CLAVE_PLANES_PRIVADAS } from "@/src/features/studio/sesiones-privadas-config";
 import { requireAdmin } from "@/src/features/auth/guards";
 import { createSupabaseAdminClient } from "@/src/lib/supabase/admin";
+import { avisoDelCorreo, enviarPrivadaAgendada } from "@/src/features/correos/disparadores";
 import { escribirleALaAlumna } from "@/src/features/admin/chat-directo";
 import { crearSesionesDeSeries, esFaltaDeSeries, leerSeries } from "@/src/features/admin/series-privadas";
 import {
-  AVISO_FALTA_MIGRACION_SERIES, COLUMNAS_SERIE, diasElegidos, diasEnTexto, diasYaRepetidos, mensajeSerieAgendada, mensajeSerieEnlace, mensajeSerieTerminada,
+  AVISO_FALTA_MIGRACION_SERIES, COLUMNAS_SERIE, diasElegidos, diasEnTexto, diasYaRepetidos, mensajeSerieAgendada, mensajeSerieEnlace, mensajeSerieTerminada, sesionesDeSerie,
   type SeriePrivada,
 } from "@/src/features/studio/series-privadas-reglas";
 import { AVISO_FALTA_MIGRACION_REGISTRO, limpiarTitulo } from "@/src/features/studio/asistencia-reglas";
@@ -169,11 +170,17 @@ export async function agendarSesionPrivadaAction(fd: FormData) {
     let falloCrear: string | null = null;
     try { await crearSesionesDeSeries(db, (series ?? []) as SeriePrivada[], user.id); }
     catch (e) { falloCrear = (e as Error).message; }
-    const falloChat = await medir("agendar semanal: aviso por chat", escribirleALaAlumna(db, user.id, alumnaId, mensajeSerieAgendada(dias, hora.trim(), !!v.ok.enlace)));
+    // La primera de verdad: "desde" puede caer en un dia que no se repite.
+    const primera = ((series ?? []) as SeriePrivada[]).flatMap((s) => sesionesDeSerie(s, Date.now()).slice(0, 1).map((x) => ({ id: s.id, inicio: x.startsAt })))
+      .sort((a, b) => Date.parse(a.inicio) - Date.parse(b.inicio))[0];
+    const [falloChat, correo] = await Promise.all([
+      medir("agendar semanal: aviso por chat", escribirleALaAlumna(db, user.id, alumnaId, mensajeSerieAgendada(dias, hora.trim(), !!v.ok.enlace))),
+      primera ? enviarPrivadaAgendada(db, alumnaId, { ...primera, conEnlace: !!v.ok.enlace, semanal: diasEnTexto(dias) }) : null,
+    ]);
     revalidar(alumnaId);
     if (falloCrear) ir(destino, "error", "La repetición quedó guardada, pero las sesiones van a aparecer recién mañana: " + falloCrear);
     if (falloChat) ir(destino, "error", "Las sesiones quedaron agendadas, pero no se le pudo avisar por el chat: " + falloChat);
-    ir(destino, "success", `Listo: todos ${diasEnTexto(dias)} a las ${hora.trim()}. Le avisamos por su chat privado.` +
+    ir(destino, "success", `Listo: todos ${diasEnTexto(dias)} a las ${hora.trim()}. Le avisamos por su chat privado.` + (correo ? avisoDelCorreo(correo) : "") +
       (repetidos.length ? ` (${diasEnTexto(repetidos)} ya estaban agendados.)` : ""));
   }
 
@@ -193,11 +200,14 @@ export async function agendarSesionPrivadaAction(fd: FormData) {
   if (error) ir(destino, "error", esFaltaDeTabla(error) ? AVISO_FALTA_MIGRACION_PRIVADAS : esRepetida(error) ? yaTieneUna(v.ok.startsAt) : legible(error));
 
   const falloTitulo = await guardarTitulo(db, creada.id, alumnaId, fd, user.id);
-  const fallo = await medir("agendar privada: aviso por chat", escribirleALaAlumna(db, user.id, alumnaId, mensajeAgendada(v.ok.startsAt, !!v.ok.enlace)));
+  const [fallo, correo] = await Promise.all([
+    medir("agendar privada: aviso por chat", escribirleALaAlumna(db, user.id, alumnaId, mensajeAgendada(v.ok.startsAt, !!v.ok.enlace))),
+    enviarPrivadaAgendada(db, alumnaId, { id: creada.id, inicio: v.ok.startsAt, conEnlace: !!v.ok.enlace }),
+  ]);
   revalidar(alumnaId);
   if (fallo) ir(destino, "error", "La sesión quedó agendada, pero no se le pudo avisar por el chat: " + fallo);
   if (falloTitulo) ir(destino, "error", "La sesión quedó agendada y le avisamos, pero el título no se guardó: " + falloTitulo);
-  ir(destino, "success", "Sesión agendada. Le avisamos por su chat privado.");
+  ir(destino, "success", "Sesión agendada. Le avisamos por su chat privado." + avisoDelCorreo(correo));
 }
 
 export async function editarSesionPrivadaAction(fd: FormData) {

@@ -23,6 +23,8 @@ import { createSupabaseAdminClient } from "@/src/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/src/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
+// El mail de clase programada sale en after(), por lotes (clase-en-vivo.ts).
+export const maxDuration = 60;
 
 const ESTADOS_LIVE = [
   { key: "", label: "Cualquier estado" },
