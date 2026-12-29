@@ -115,7 +115,7 @@ export type Contenido = {
 
 const RESERVADAS = new Set([
   // Carpetas de app/ y de public/: ganarian ellas y la pagina no se veria nunca.
-  "admin", "api", "auth", "baja", "dashboard", "estilos", "legal", "packs", "portfolio", "proximamente", "registro", "sign-in",
+  "admin", "api", "auth", "baja", "clases-de-ballet-online", "dashboard", "estilos", "legal", "packs", "portfolio", "proximamente", "registro", "sign-in",
   "brand", "errores", "fotos-landing", "mejoras",
   // Para no pisar algo que venga despues o confundir.
   "sitemap", "robots", "icon", "favicon", "llms", "inicio", "clases", "planes", "blog", "contacto", "tienda", "login", "cuenta", "_next",

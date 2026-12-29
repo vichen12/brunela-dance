@@ -89,6 +89,8 @@ export function BotonEnviar({
       disabled={pending || disabled}
       className={className}
       formAction={formAction}
+      // Hace otra cosa que guardar: no puede frenarlo un campo sin completar.
+      formNoValidate={formAction ? true : undefined}
       name={name}
       value={value}
       title={title}

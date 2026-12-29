@@ -4049,7 +4049,8 @@ aside nav a:focus-visible, aside a:focus-visible { outline: none; background: va
 
 /* Titulares: redondos, gruesos, sin el espaciado apretado editorial. */
 .sistema .display,
-.sistema h1, .sistema h2, .sistema h3 {
+/* :where(:not(.of *)): la vista previa de una pagina de oferta usa la letra de SU diseño. */
+.sistema :is(h1, h2, h3):where(:not(.of *)) {
   font-family: var(--font-suave), sans-serif;
   letter-spacing: -0.02em;
 }
@@ -4407,7 +4408,7 @@ a.nt-item:hover { background: var(--crema); }
    propias mas especificas (.lp .about-title, .lp .faq-title...) que le
    ganaban a esta, y quedaban unos con la letra nueva y otros con la vieja
    (2026-10-25). Peso, tamaño y color siguen siendo de cada titulo. */
-.sistema :is(h1, h2) {
+.sistema :is(h1, h2):where(:not(.of *)) {
   font-family: var(--font-serif), "Bodoni Moda", Georgia, serif !important;
   font-weight: 500;
   letter-spacing: -0.01em;

@@ -91,7 +91,7 @@ export function HistorialClases({
                   <summary className="hc-cab">{cuerpo}<ChevronDown size={16} strokeWidth={2.2} className="hc-flecha" aria-hidden="true" /></summary>
                   <form action={marcarClaseAction} className="hc-form">
                     <input type="hidden" name="tipo" value={c.tipo} />
-                    <input type="hidden" name="id" value={c.id} />
+                    <input type="hidden" name="claseId" value={c.id} />
                     <input type="hidden" name="volverA" value={volverA} />
                     {c.tipo === "privada" && <CampoTitulo inicial={c.tituloPropio} />}
                     {dada && <ElegirAsistencia actual={c.asistencia} opcional />}
@@ -102,7 +102,7 @@ export function HistorialClases({
                 {dada && c.asistencia === null && (
                   <form action={marcarClaseAction} className="hc-rapido">
                     <input type="hidden" name="tipo" value={c.tipo} />
-                    <input type="hidden" name="id" value={c.id} />
+                    <input type="hidden" name="claseId" value={c.id} />
                     <input type="hidden" name="volverA" value={volverA} />
                     <BotonEnviar name="asistencia" value="asistio" className="hc-si" pendingLabel="Guardando…"><Check size={15} strokeWidth={2.8} aria-hidden="true" /> Asistió</BotonEnviar>
                     <BotonEnviar name="asistencia" value="falto" className="hc-no" pendingLabel="Guardando…"><X size={15} strokeWidth={2.8} aria-hidden="true" /> No asistió</BotonEnviar>

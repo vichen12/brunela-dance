@@ -28,7 +28,7 @@ const EMAIL = "info@bruneladance.com";
 
 const navLinks = [
   { label: "footer.nav.home", href: "/" },
-  { label: "footer.nav.classes", href: "/#clases" },
+  { label: "footer.nav.classes", href: "/clases-de-ballet-online" },
   { label: "footer.nav.studio", href: "/#planes" },
   { label: "footer.nav.contact", href: `mailto:${EMAIL}` },
 ] as const;

@@ -33,6 +33,7 @@ import {
   CLAVE_VIDEO_POSTER,
   CLAVE_CERTIFICADOS,
 } from "@/src/lib/portada";
+import { PLANES_TEXTO, comoJsonLd, fichaEstudio, fichaPersona, fichaPreguntas, fichaSitio } from "@/src/lib/seo";
 import type { PublicMessageKey } from "@/src/i18n/public";
 
 /*
@@ -277,26 +278,8 @@ function InfinitePhotoCarousel() {
 export const revalidate = 300;
 
 export const metadata: Metadata = {
+  title: "Brunela Dance Trainer · Estudio de ballet online en español",
   alternates: { canonical: "/" },
-};
-
-/**
- * La ficha para Google (datos estructurados): quien es el estudio, donde esta
- * y donde encontrarlo. No se ve en la pagina; Google la usa para entender que
- * es esto y mostrar resultados mas completos.
- */
-const FICHA_GOOGLE = {
-  "@context": "https://schema.org",
-  "@type": "EducationalOrganization",
-  name: "Brunela Dance Trainer",
-  url: "https://bruneladance.com",
-  logo: "https://bruneladance.com/brand/isologo-icon.png",
-  image: "https://bruneladance.com/brand/compartir.png",
-  description: "Estudio online de ballet y preparación integral para bailarines: clases grabadas, planes de trabajo y clases en vivo.",
-  email: "info@bruneladance.com",
-  address: { "@type": "PostalAddress", addressLocality: "Barcelona", addressCountry: "ES" },
-  founder: { "@type": "Person", name: "Brunela", jobTitle: "Profesora de ballet, coreógrafa y bailarina" },
-  sameAs: ["https://www.instagram.com/brunela.dance", "https://www.tiktok.com/@brunela.dance", "https://www.youtube.com/@brunela.dancetrainer"],
 };
 
 /**
@@ -415,9 +398,18 @@ export default async function HomePage() {
     return dePanel ? { ...p, price: dePanel.mes, annual: dePanel.anual } : p;
   });
 
+  // Lo que leen Google y los asistentes (src/lib/seo.ts): el estudio, Brunela,
+  // los precios de verdad y las mismas preguntas que se ven mas abajo.
+  const grafo = comoJsonLd([
+    fichaEstudio(plans.flatMap((p) => (precios[p.tier] ? [{ ...PLANES_TEXTO[p.tier], ...precios[p.tier] }] : []))),
+    fichaPersona(),
+    fichaSitio(),
+    ...(faq.length ? [fichaPreguntas(faq.map((f) => ({ p: f.pregunta, r: f.respuesta })))] : []),
+  ]);
+
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(FICHA_GOOGLE) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: grafo }} />
       <Navbar />
       <LandingMovimiento />
 

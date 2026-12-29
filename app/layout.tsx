@@ -50,7 +50,8 @@ const serifFont = Bodoni_Moda({
 export const metadata: Metadata = {
   metadataBase: new URL("https://bruneladance.com"),
   title: "Brunela Dance Trainer · Clases de ballet online y preparación para bailarines",
-  description: "Ballet y preparación integral para bailarines. Clases online, programas de entrenamiento y técnica para progresar en tu danza.",
+  applicationName: "Brunela Dance Trainer",
+  description: "Estudio online de ballet en español, desde Barcelona. Clases grabadas y en vivo, planes de trabajo, PBT, Pilates y flexibilidad para bailarines. 7 días gratis.",
   openGraph: {
     type: "website",
     siteName: "Brunela Dance Trainer",

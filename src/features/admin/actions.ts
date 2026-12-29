@@ -375,10 +375,9 @@ export async function agregarClaseAPlanAction(formData: FormData) {
 }
 
 /** Sacar la clase de un dia de un plan. No borra ni la clase ni el plan. */
-export async function quitarClaseDePlanAction(formData: FormData) {
+export async function quitarClaseDePlanAction(id: string) {
   await requireAdmin();
   const supabase = await createSupabaseAdminClient();
-  const id = String(formData.get("programDayId") ?? "");
 
   const { error } = await supabase.from("program_days").delete().eq("id", id);
 

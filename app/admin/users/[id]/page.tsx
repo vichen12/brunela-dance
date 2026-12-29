@@ -363,7 +363,8 @@ export default async function FichaAlumnaPage({ params, searchParams }: Props) {
           {mensajes.length === 0 ? (
             <p className="fa-txt">Todavía no se escribieron. El primer mensaje abre la conversación.</p>
           ) : (
-            <ul className="fa-conv">
+            <div className="fa-conv">
+            <ul>
               {mensajes.map((m) => {
                 const mio = m.user_id !== id;
                 return (
@@ -374,6 +375,7 @@ export default async function FichaAlumnaPage({ params, searchParams }: Props) {
                 );
               })}
             </ul>
+            </div>
           )}
           <form action={enviarMensajeDesdeFichaAction} className="fa-enviar">
             <input type="hidden" name="alumnaId" value={id} />
@@ -570,7 +572,9 @@ const CSS = `
 .fa-agendar > summary::-webkit-details-marker { display: none; }
 .fa-agendar[open] > summary { margin-bottom: 12px; }
 .fa-agendar--suave > summary { background: var(--crema); color: var(--muted); box-shadow: none; border: 1px solid var(--linea); }
-.fa-conv { list-style: none; margin: 0; padding: 14px; display: flex; flex-direction: column; gap: 8px; border-radius: 20px; background: var(--crema); max-height: 320px; overflow-y: auto; }
+/* column-reverse con un solo hijo: abre en el ultimo mensaje, sin JavaScript. */
+.fa-conv ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.fa-conv { padding: 14px; display: flex; flex-direction: column-reverse; border-radius: 20px; background: var(--crema); max-height: 320px; overflow-y: auto; }
 .fa-msj { max-width: 82%; align-self: flex-start; }
 .fa-msj p { padding: 9px 13px; border-radius: 16px 16px 16px 6px; background: #fff; border: 1px solid var(--linea); font-size: 13.5px; line-height: 1.5; color: var(--ink); white-space: pre-wrap; }
 .fa-msj span { display: block; margin: 3px 6px 0; font-size: 11px; color: var(--muted); }

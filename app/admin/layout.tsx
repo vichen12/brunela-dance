@@ -46,7 +46,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", minHeight: "100vh" }}>
         <AdminHeader inicial={(nombre[0] ?? "A").toUpperCase()} foto={foto} recordatorios={[...chatsComoNotificaciones(chats, true), ...recordatoriosComoNotificaciones(recordatorios)]} />
         <ChatAvisosVivo userId={user.id} esAdmin={true} salas={chats.salas} tipos={chats.tipos} info={chats.info} />
-        <div className="zona-app adm-contenido" style={{ flex: 1, padding: "32px 36px", overflowX: "hidden" }}>
+        <div className="zona-app adm-contenido" style={{ flex: 1, padding: "32px 36px", overflowX: "clip" }}>
           {children}
         </div>
       </div>

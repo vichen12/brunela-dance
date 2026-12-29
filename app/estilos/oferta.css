@@ -91,7 +91,7 @@
 .of-puntos ul { display: grid; gap: 14px; }
 .of-puntos li { display: flex; gap: 14px; align-items: flex-start; font-size: 18px; line-height: 1.5; }
 .of-puntos li svg { flex-shrink: 0; margin-top: 4px; color: var(--at); }
-.of-clases ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 24px 20px; }
+.of-clases ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(calc(50% - 10px), 230px), 1fr)); gap: 24px 20px; }
 .of-clases li { display: grid; gap: 4px; align-content: start; line-height: 1.35; }
 .of-clase-img { display: grid; place-items: center; aspect-ratio: 16 / 10; margin-bottom: 8px; border-radius: calc(var(--r) * .8); overflow: hidden; background: var(--velo); color: var(--at); }
 .of-clase-img img { width: 100%; height: 100%; object-fit: cover; }
@@ -196,7 +196,7 @@
 .of--escenario .of-bajada { color: var(--t); }
 .of--escenario .of-foto { position: absolute; inset: 0; z-index: -1; }
 .of--escenario .of-foto img { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; object-position: 50% 25%; }
-.of--escenario .of-foto::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, var(--f) 4%, color-mix(in srgb, var(--f) 82%, transparent) 38%, color-mix(in srgb, var(--f) 28%, transparent) 72%, color-mix(in srgb, var(--f) 62%, transparent)); }
+.of--escenario .of-foto::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, var(--f) 4%, color-mix(in srgb, var(--f) 86%, transparent) 40%, color-mix(in srgb, var(--f) 58%, transparent) 72%, color-mix(in srgb, var(--f) 62%, transparent)); }
 
 /* ════════════════ 3 · RUBOR ════════════════ */
 .of--rubor { --tit: var(--font-suave), system-ui, sans-serif; --tit-peso: 900; --r: 30px; }
@@ -276,7 +276,7 @@
 .of--flash { --tit: var(--font-display), system-ui, sans-serif; --tit-peso: 900; --r: 10px; --r-btn: 10px; }
 .of--flash h1 { font-size: clamp(2.8rem, 10.5cqi, 6.4rem); line-height: .94; letter-spacing: -0.05em; }
 .of--flash .of-bajada, .of--flash .of-precio :is(s, small) { color: var(--t); }
-.of--flash .of-hero .of-precio strong { font-size: clamp(4.6rem, 17cqi, 8.6rem); font-weight: 900; line-height: .9; letter-spacing: -0.06em; color: var(--at); white-space: nowrap; }
+.of--flash .of-hero .of-precio strong { font-size: clamp(4.6rem, 17cqi, 8.6rem); font-weight: 900; line-height: 1.12; letter-spacing: -0.05em; color: var(--at); white-space: nowrap; }
 .of--flash .of-hero .of-precio s { font-size: 30px; font-weight: 700; }
 .of--flash .of-pct { font-size: 20px; }
 .of--flash .of-btn:not(.of-btn--chico) { min-height: 66px; padding: 14px 42px; font-size: 20px; }

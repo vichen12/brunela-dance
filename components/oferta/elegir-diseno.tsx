@@ -34,11 +34,12 @@ const CSS = `
 .edi-op input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .edi-marco { position: relative; display: block; aspect-ratio: 3 / 4; margin-bottom: 8px; border-radius: 18px; overflow: hidden; container-type: inline-size; box-shadow: 0 0 0 1px var(--linea); transition: box-shadow .2s; }
 .edi-pagina { position: absolute; left: 0; top: 0; display: block; width: 390px; height: 1000px; overflow: hidden; transform-origin: 0 0; transform: scale(calc(100cqw / 390px)); pointer-events: none; }
+.edi .of--escenario .of-hero { min-height: 520px; padding-top: 90px; }
 .edi-op:hover .edi-marco { box-shadow: 0 0 0 2px var(--pink-line); }
 .edi-op input:checked + .edi-marco { box-shadow: 0 0 0 3px var(--pink); }
 .edi-op input:focus-visible + .edi-marco { outline: 3px solid var(--pink); outline-offset: 5px; }
 .edi-ok { position: absolute; right: 8px; top: 8px; display: none; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--pink); color: #fff; }
 .edi-op input:checked + .edi-marco .edi-ok { display: grid; }
-.edi-op strong { font-size: 14px; font-weight: 800; color: var(--ink); }
-.edi-op small { font-size: 12.5px; line-height: 1.4; color: var(--muted); }
+.edi-op > strong { font-size: 14px; font-weight: 800; color: var(--ink); }
+.edi-op > small { font-size: 12.5px; line-height: 1.4; color: var(--muted); }
 `;

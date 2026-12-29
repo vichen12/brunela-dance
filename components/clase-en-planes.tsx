@@ -98,17 +98,13 @@ export function ClaseEnPlanes({
                     </span>
                   </span>
                   {/*
-                    🔴 EL ID VA EN EL BOTON, NO EN UN <input type="hidden">.
-                       Con un hidden por fila, las tres filas mandarian el mismo
-                       `name` y `formData.get()` devolveria SIEMPRE el primero:
-                       apretar QUITAR en el dia 7 borraria el dia 1. El
-                       name/value del boton que envia es lo unico que viaja.
+                    El id va atado a la action (bind). Ni en un hidden (con uno
+                    por fila, get() devuelve siempre el primero) ni en el value
+                    del boton (React lo descarta cuando hay formAction).
                   */}
                   <BotonEnviar
                     pendingLabel="Quitando…"
-                    formAction={quitarClaseDePlanAction}
-                    name="programDayId"
-                    value={u.programDayId}
+                    formAction={quitarClaseDePlanAction.bind(null, u.programDayId)}
                     style={{
                       display: "inline-flex",
                       alignItems: "center",

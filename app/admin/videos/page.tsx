@@ -252,7 +252,7 @@ function MuxStatus({ job }: { job: MuxJob }) {
 
 // ── Upload form (real Bunny upload: video file + audio file per language) ────────
 
-function UploadForm({ bunnyReady, programas, materiales, categorias }: { bunnyReady: boolean; programas: PlanParaElegir[]; materiales: Opcion[]; categorias: Opcion[] }) {
+function UploadForm({ bunnyReady, programas, materiales, categorias, conEnlaces }: { conEnlaces: boolean; bunnyReady: boolean; programas: PlanParaElegir[]; materiales: Opcion[]; categorias: Opcion[] }) {
   if (!bunnyReady) {
     return (
       <div style={{ marginTop: 16, fontSize: 13.5, color: "#8A4A2E", background: "#FFF4E8", border: "1px solid #FFE2D3", borderRadius: 20, padding: "16px 18px", lineHeight: 1.6 }}>

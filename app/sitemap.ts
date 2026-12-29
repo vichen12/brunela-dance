@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { leerPaginasParaGoogle } from "@/src/features/ofertas/paginas";
 import { leerPacksEnVenta } from "@/src/features/studio/packs-en-venta";
 
 /**
@@ -18,6 +19,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const ahora = new Date();
   const fijas: MetadataRoute.Sitemap = [
     { url: `${SITIO}/`, lastModified: ahora, changeFrequency: "weekly", priority: 1 },
+    { url: `${SITIO}/clases-de-ballet-online`, lastModified: ahora, changeFrequency: "weekly", priority: 0.9 },
     { url: `${SITIO}/packs`, lastModified: ahora, changeFrequency: "weekly", priority: 0.9 },
     { url: `${SITIO}/portfolio`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${SITIO}/legal/privacidad`, changeFrequency: "yearly", priority: 0.2 },
@@ -30,5 +32,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     changeFrequency: "weekly" as const,
     priority: 0.8,
   }));
-  return [...fijas, ...packs];
+  // Las de /admin/ofertas publicadas y con "Que aparezca en Google" tildado.
+  const paginas = (await leerPaginasParaGoogle()).map((p) => ({ url: `${SITIO}/${p.slug}`, lastModified: new Date(p.actualizada), changeFrequency: "weekly" as const, priority: 0.8 }));
+  return [...fijas, ...packs, ...paginas];
 }

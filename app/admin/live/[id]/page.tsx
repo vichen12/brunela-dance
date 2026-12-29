@@ -185,7 +185,7 @@ export default async function AdminLivePerfilPage({
       {empezo && ["reserved", "attended", "missed"].includes(r.estado) && (
         <form action={marcarClaseAction} className="lp-asistio">
           <input type="hidden" name="tipo" value="vivo" />
-          <input type="hidden" name="id" value={r.reservaId} />
+          <input type="hidden" name="claseId" value={r.reservaId} />
           <input type="hidden" name="volverA" value={`${aqui}#inscriptas`} />
           <BotonEnviar name="asistencia" value="asistio" disabled={r.estado === "attended"} pendingLabel="…" className={"lp-mini" + (r.estado === "attended" ? " es-si" : "")}>
             <Check size={14} strokeWidth={2.6} aria-hidden="true" /> Asistió

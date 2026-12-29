@@ -44,7 +44,9 @@ export async function marcarClaseAction(fd: FormData) {
   const { user } = await requireAdmin();
   const destino = volverA(fd);
   const tipo = String(fd.get("tipo") ?? "");
-  const id = String(fd.get("id") ?? "");
+  // "claseId" y no "id": un campo llamado id tapa form.id, y React pierde el
+  // valor del boton apretado (Asistió / No asistió llegaban vacios).
+  const id = String(fd.get("claseId") ?? "");
   const cruda = fd.get("asistencia");
   const asistencia: Asistencia | null = esAsistencia(cruda) ? cruda : null;
   if (!UUID.test(id) || (tipo !== "privada" && tipo !== "vivo")) ir(destino, "error", "No se encontró la clase.");
@@ -107,6 +109,20 @@ export async function marcarClaseAction(fd: FormData) {
 
   revalidar(alumnaId);
   ir(destino, "success", asistencia ? `Guardado: ${textoAsistencia(asistencia).toLowerCase()}.` : "Guardado.");
+}
+
+/**
+ * El boton "Canceló tarde" del formulario de editar. Va aparte porque React no
+ * manda el name/value de un boton con formAction: la marca se pone aca.
+ */
+export async function cancelarTardeAction(fd: FormData) {
+  await requireAdmin();
+  const datos = new FormData();
+  datos.set("tipo", "privada");
+  datos.set("claseId", String(fd.get("id") ?? ""));
+  datos.set("volverA", String(fd.get("volverA") ?? ""));
+  datos.set("asistencia", "cancelo_tarde");
+  await marcarClaseAction(datos);
 }
 
 /** Una privada que ya se dio y nunca se habia agendado. No le avisa a la alumna. */

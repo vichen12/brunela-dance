@@ -299,7 +299,7 @@ export function EditorDePagina({ id, slug: slugInicial, nombre: nombreInicial, p
 
 const CSS = `
 .eo { display: flex; flex-direction: column; gap: 14px; }
-.eo-barra { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-radius: 24px; background: #fff; border: 1px solid var(--linea); box-shadow: var(--sombra); }
+.eo-barra { position: sticky; top: 72px; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-radius: 24px; background: #fff; border: 1px solid var(--linea); box-shadow: var(--sombra); }
 .eo-estado { min-width: 0; }
 .eo-estado strong { display: block; font-size: 18px; font-weight: 900; color: var(--ink); }
 .eo-estado small { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); }
@@ -339,9 +339,9 @@ const CSS = `
 .eo-pregunta { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 18px; background: var(--crema); border: 1px solid var(--linea); }
 .eo-pregunta button { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 6px; border: 0; background: none; color: var(--pink-deep); font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
 .eo-fin { display: grid; grid-template-columns: 1.5fr 1fr; gap: 8px; }
-.eo-vista { position: sticky; top: 96px; min-width: 0; }
+.eo-vista { position: sticky; top: 168px; min-width: 0; }
 .eo-anchos { display: flex; justify-content: center; gap: 8px; margin-bottom: 12px; }
-.eo-marco { container-type: size; position: relative; margin: 0 auto; height: min(78vh, 860px); border-radius: 30px; overflow: hidden; border: 8px solid #3B2A2C; background: #fff; box-shadow: var(--sombra); }
+.eo-marco { container-type: size; position: relative; margin: 0 auto; height: clamp(420px, calc(100vh - 250px), 860px); border-radius: 30px; overflow: hidden; border: 8px solid #3B2A2C; background: #fff; box-shadow: var(--sombra); }
 .eo-marco.es-celular { max-width: 400px; }
 .eo-marco.es-compu { border-radius: 16px; }
 .eo-pantalla { position: absolute; left: 0; top: 0; width: var(--w); --e: calc(100cqw / var(--w)); height: calc(100cqh / (var(--e))); overflow: hidden; transform-origin: 0 0; transform: scale(var(--e)); }

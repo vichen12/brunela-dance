@@ -9,7 +9,7 @@ import { diasEnTexto, type SeriePrivada } from "@/src/features/studio/series-pri
 import { ProveedorIcono } from "@/components/proveedor-icono";
 import { NOMBRE_PROVEEDOR } from "@/src/features/studio/enlace-clase";
 import { MAX_TITULO } from "@/src/features/studio/asistencia-reglas";
-import { marcarClaseAction } from "@/src/features/admin/asistencia-actions";
+import { cancelarTardeAction } from "@/src/features/admin/asistencia-actions";
 import {
   agendarSesionPrivadaAction, cancelarSesionPrivadaAction, editarSesionPrivadaAction, enlaceDeSeriePrivadaAction, frenarSeriePrivadaAction,
 } from "@/src/features/admin/sesiones-privadas-actions";
@@ -220,7 +220,6 @@ export function ListaPrivadasAdmin({
                 </summary>
                 <form action={editarSesionPrivadaAction} className="spa-form">
                   <input type="hidden" name="id" value={s.id} />
-                  <input type="hidden" name="tipo" value="privada" />
                   <input type="hidden" name="volverA" value={volverA} />
                   <Campos fecha={fecha} hora={hora} duracion={s.duracion_minutos} enlace={s.enlace} nota={s.nota} titulo={titulos?.[s.id]} idBase={s.id} />
                   <div className="spa-pie">
@@ -236,9 +235,7 @@ export function ListaPrivadasAdmin({
                       </BotonEnviar>
                       <BotonEnviar
                         className="spa-btn"
-                        formAction={marcarClaseAction}
-                        name="asistencia"
-                        value="cancelo_tarde"
+                        formAction={cancelarTardeAction}
                         pendingLabel="Guardando…"
                         confirmar="¿Marcar que canceló tarde? La sesión no se da, pero cuenta en sus sesiones del mes."
                       >
