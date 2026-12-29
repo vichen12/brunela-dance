@@ -6,6 +6,8 @@ import { Paginacion } from "@/components/paginacion";
 import { CupoMes, FormAgendarPrivada, ListaPrivadasAdmin, ListaSeriesPrivadas } from "@/components/sesiones-privadas-admin";
 import { requireAdmin } from "@/src/features/auth/guards";
 import { createSupabaseServerClient } from "@/src/lib/supabase/server";
+import { privadasSinMarcar, titulosDePrivadas } from "@/src/features/admin/historial-clases";
+import { HistorialClases } from "@/components/historial-clases";
 import { leerSeries } from "@/src/features/admin/series-privadas";
 import { SelectorMultiple } from "@/components/selector-multiple";
 import { BotonEnviar } from "@/components/boton-enviar";
@@ -61,10 +63,11 @@ export default async function AdminSesionesPrivadasPage({ searchParams }: { sear
   }
 
   const ahora = Date.now();
-  const [{ data: alumnasData, count }, { data: todasPrincipal }, proximasRes] = await Promise.all([
+  const [{ data: alumnasData, count }, { data: todasLasAlumnas }, proximasRes] = await Promise.all([
     consulta.order("full_name", { ascending: true, nullsFirst: false }).range(pagina * POR_PAGINA, pagina * POR_PAGINA + POR_PAGINA - 1),
-    // Para el desplegable de "Agendar": todas las de Principal, sin paginar.
-    supabase.from("profiles").select("id, full_name, email").in("membership_tier", planes).order("full_name").limit(500),
+    // Para el desplegable de "Agendar": TODAS las alumnas. A cualquiera se le
+    // puede dar una privada, tenga el plan que tenga.
+    supabase.from("profiles").select("id, full_name, email").eq("is_admin", false).order("full_name").limit(1000),
     supabase.from("sesiones_privadas").select(COLUMNAS_PRIVADA)
       .eq("estado", "agendada").gte("starts_at", new Date(ahora - 4 * 3600 * 1000).toISOString())
       .order("starts_at", { ascending: true }).limit(30),
@@ -90,14 +93,17 @@ export default async function AdminSesionesPrivadasPage({ searchParams }: { sear
 
   // Nombres para la lista de proximas (pueden no ser de Principal).
   // Las que se repiten todas las semanas (vacio si falta la migracion 20261210).
-  const series = (disponible ? await leerSeries(supabase) : null) ?? [];
-  const idsProximas = [...new Set([...proximas, ...series].map((s) => s.alumna_id))];
+  const [seriesLeidas, sinMarcar, titulos] = disponible
+    ? await Promise.all([leerSeries(supabase), privadasSinMarcar(supabase, ahora), titulosDePrivadas(supabase, proximas.map((s) => s.id))])
+    : [null, [], {}];
+  const series = seriesLeidas ?? [];
+  const idsProximas = [...new Set([...[...proximas, ...series].map((s) => s.alumna_id), ...sinMarcar.map((c) => c.alumnaId)])];
   const { data: nombresData } = idsProximas.length
     ? await supabase.from("profiles").select("id, full_name, email").in("id", idsProximas)
     : { data: [] };
   const nombreDe = Object.fromEntries(((nombresData ?? []) as Perfil[]).map((p) => [p.id, nombre(p)]));
 
-  const opcionesAlumnas = ((todasPrincipal ?? []) as Perfil[]).map((p) => ({ id: p.id, nombre: `${nombre(p)} · ${p.email}` }));
+  const opcionesAlumnas = ((todasLasAlumnas ?? []) as Perfil[]).map((p) => ({ id: p.id, nombre: `${nombre(p)} · ${p.email}` }));
   const href = (n: number) => `/admin/sesiones-privadas?${q ? `q=${encodeURIComponent(q)}&` : ""}pagina=${n}`;
 
   return (
@@ -106,7 +112,7 @@ export default async function AdminSesionesPrivadasPage({ searchParams }: { sear
       <AdminCabecera
         eyebrow="Comunidad"
         titulo="Sesiones privadas"
-        lede={`${planes.length === 1 ? `El plan ${textoPlanes} trae` : `Los planes ${textoPlanes} traen`} ${CUPO_MENSUAL} sesiones privadas por mes. Acá ves cuántas lleva cada alumna, cuál es la próxima, y las agendás en un minuto.`}
+        lede={`${planes.length === 1 ? `El plan ${textoPlanes} trae` : `Los planes ${textoPlanes} traen`} ${CUPO_MENSUAL} sesiones privadas por mes, y vos podés agendar todas las que quieras, a cualquier alumna.`}
         acciones={
           <>
             {disponible && <AdminBoton href="/admin/sesiones-privadas?nueva=1#nueva" lleno><CalendarPlus size={16} strokeWidth={2.2} aria-hidden="true" /> Agendar</AdminBoton>}
@@ -121,7 +127,7 @@ export default async function AdminSesionesPrivadasPage({ searchParams }: { sear
       {disponible && (
         <AdminNueva id="nueva" abierto={abrirNueva} titulo="Agendar una sesión privada" sub="Alumna, día, hora y, si ya lo tenés, el enlace">
           {opcionesAlumnas.length === 0 ? (
-            <p className="spp-txt">Todavía no hay alumnas en {textoPlanes}. Para agendarle una a otra alumna, entrá a su ficha desde <Link href={"/admin/users" as never}>Alumnas</Link>, o sumá más planes en «Qué planes tienen sesiones privadas», abajo.</p>
+            <p className="spp-txt">Todavía no hay alumnas registradas.</p>
           ) : (
             <FormAgendarPrivada alumnas={opcionesAlumnas} volverA={volverA} fecha={fecha || undefined} />
           )}
@@ -138,7 +144,15 @@ export default async function AdminSesionesPrivadasPage({ searchParams }: { sear
       {disponible && (
         <section className="spp-bloque" aria-labelledby="spp-prox">
           <h2 id="spp-prox" className="spp-h2"><span className="spp-h2-ico" aria-hidden="true"><Lock size={15} strokeWidth={2.4} /></span>Próximas</h2>
-          <ListaPrivadasAdmin sesiones={proximas} volverA={volverA} nombreDe={nombreDe} vacio="No hay ninguna sesión privada agendada." />
+          <ListaPrivadasAdmin sesiones={proximas} titulos={titulos} volverA={volverA} nombreDe={nombreDe} vacio="No hay ninguna sesión privada agendada." />
+        </section>
+      )}
+
+      {sinMarcar.length > 0 && (
+        <section id="sin-marcar" className="spp-bloque" aria-labelledby="spp-marcar">
+          <h2 id="spp-marcar" className="spp-h2">¿Asistieron? <span className="spp-cuenta">{sinMarcar.length}</span></h2>
+          <p className="spp-txt">Las que ya diste en los últimos 30 días y falta marcar. Un toque y listo; tocá la clase para ponerle título o una nota.</p>
+          <HistorialClases clases={sinMarcar.slice(0, 10)} volverA={`${volverA}#sin-marcar`} nombreDe={nombreDe} vacio="" />
         </section>
       )}
 
@@ -149,7 +163,7 @@ export default async function AdminSesionesPrivadasPage({ searchParams }: { sear
           <SelectorMultiple name="planes" opciones={PLANES} inicial={planes} requerido mensajeRequerido="Elegí al menos un plan." />
           <BotonEnviar className="ad-btn ad-btn--lleno" pendingLabel="Guardando…">Guardar</BotonEnviar>
         </form>
-        <p className="spp-txt">Las alumnas de estos planes ven «Sesiones privadas» en su menú y aparecen en la lista para agendar. A cualquier otra alumna le podés agendar una igual desde su ficha.</p>
+        <p className="spp-txt">Las alumnas de estos planes ven «Sesiones privadas» en su menú y aparecen en la lista de abajo. A cualquier otra alumna le podés agendar igual, desde «Agendar».</p>
       </section>
 
       <section className="spp-bloque" aria-labelledby="spp-alumnas">

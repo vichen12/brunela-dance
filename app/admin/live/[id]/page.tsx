@@ -5,6 +5,7 @@ import {
   Paperclip, Plus, Trash2, UploadCloud, UserRound, Users, Video, X,
 } from "lucide-react";
 import { requireAdmin } from "@/src/features/auth/guards";
+import { marcarClaseAction } from "@/src/features/admin/asistencia-actions";
 import { updateStatusAction } from "@/src/features/admin/live-actions";
 import {
   adjuntarDocumentoASesionAction,
@@ -58,7 +59,7 @@ const GRUPOS: { estado: string; titulo: string; vacio?: string }[] = [
 ];
 
 type Perfil = { full_name: string | null; email: string; membership_tier: string; avatar_url: string | null };
-type Reserva = { user_id: string; status: string; reserved_at: string; canceled_at: string | null; profiles: Perfil | Perfil[] | null };
+type Reserva = { id: string; user_id: string; status: string; reserved_at: string; canceled_at: string | null; profiles: Perfil | Perfil[] | null };
 type Doc = { id: string; title: string; file_url: string; file_type: string; membership_tier_required: string; is_published: boolean };
 
 export default async function AdminLivePerfilPage({
@@ -92,7 +93,7 @@ export default async function AdminLivePerfilPage({
     supabase.from("live_session_access_links").select("join_url, passcode, provider").eq("live_session_id", id).maybeSingle(),
     supabase
       .from("live_session_bookings")
-      .select("user_id, status, reserved_at, canceled_at, profiles(full_name, email, membership_tier, avatar_url)")
+      .select("id, user_id, status, reserved_at, canceled_at, profiles(full_name, email, membership_tier, avatar_url)")
       .eq("live_session_id", id)
       .order("reserved_at", { ascending: true }),
     supabase.from("live_session_invitations").select("user_id, profiles(full_name, email)").eq("live_session_id", id),
@@ -110,6 +111,7 @@ export default async function AdminLivePerfilPage({
     const p = Array.isArray(r.profiles) ? r.profiles[0] : r.profiles;
     return {
       id: r.user_id,
+      reservaId: r.id,
       estado: r.status,
       reservo: r.reserved_at,
       cancelo: r.canceled_at,
@@ -158,6 +160,7 @@ export default async function AdminLivePerfilPage({
   const descripcion = s.description_i18n?.es?.trim() ?? "";
   const pasada = new Date(s.ends_at).getTime() < Date.now();
   const canceladas = reservas.filter((r) => r.estado === "canceled");
+  const empezo = new Date(s.starts_at).getTime() <= Date.now();
   const activas = reservas.length - canceladas.length;
   const fecha = (iso: string) =>
     new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: s.session_timezone || "Europe/Madrid" }).format(new Date(iso));
@@ -179,6 +182,20 @@ export default async function AdminLivePerfilPage({
           {r.estado === "canceled" && r.cancelo ? `Canceló ${fecha(r.cancelo)}` : `Reservó ${fecha(r.reservo)}`}
         </span>
       </Link>
+      {empezo && ["reserved", "attended", "missed"].includes(r.estado) && (
+        <form action={marcarClaseAction} className="lp-asistio">
+          <input type="hidden" name="tipo" value="vivo" />
+          <input type="hidden" name="id" value={r.reservaId} />
+          <input type="hidden" name="volverA" value={`${aqui}#inscriptas`} />
+          <BotonEnviar name="asistencia" value="asistio" disabled={r.estado === "attended"} pendingLabel="…" className={"lp-mini" + (r.estado === "attended" ? " es-si" : "")}>
+            <Check size={14} strokeWidth={2.6} aria-hidden="true" /> Asistió
+          </BotonEnviar>
+          <BotonEnviar name="asistencia" value="falto" pendingLabel="…" className="lp-mini"><X size={14} strokeWidth={2.6} aria-hidden="true" /> No asistió</BotonEnviar>
+          <BotonEnviar name="asistencia" value="llego_tarde" pendingLabel="…" className="lp-mini">Llegó tarde</BotonEnviar>
+          <BotonEnviar name="asistencia" value="cancelo_tarde" pendingLabel="…" className="lp-mini">Canceló tarde</BotonEnviar>
+          <BotonEnviar name="asistencia" value="aviso_a_tiempo" pendingLabel="…" className="lp-mini">Avisó con tiempo</BotonEnviar>
+        </form>
+      )}
     </li>
   );
 
@@ -320,7 +337,7 @@ export default async function AdminLivePerfilPage({
 
       <div className="lp-grilla">
         {/* ── Inscriptas ── */}
-        <section className="lp-bloque lp-inscriptas" aria-labelledby="lp-insc">
+        <section id="inscriptas" className="lp-bloque lp-inscriptas" aria-labelledby="lp-insc">
           <header className="lp-bloque-cab">
             <span className="lp-ico" aria-hidden="true"><Users size={18} strokeWidth={2.2} /></span>
             <h2 id="lp-insc" className="lp-h2">Inscriptas <span>{activas}</span></h2>
@@ -548,6 +565,10 @@ const CSS = `
 .lp-mini { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 99px; background: #fff; border: 1.5px solid var(--linea-fuerte); color: var(--ink); font-size: 12.5px; font-weight: 800; text-decoration: none; white-space: nowrap; transition: background .2s, border-color .2s; }
 .lp-mini:hover { background: var(--rubor); border-color: var(--pink-line); }
 .lp-mini--ancho { margin-top: 14px; }
+.lp-mini.es-si { background: var(--rubor); border-color: var(--pink-line); color: var(--pink-deep); }
+.lp-asistio { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 0 4px 52px; }
+.lp-asistio .lp-mini { height: 40px; font-family: inherit; cursor: pointer; }
+@media (max-width: 640px) { .lp-asistio { padding-left: 0; } }
 .lp-nota { font-size: 13px; line-height: 1.55; color: var(--muted); }
 
 .lp-grupo + .lp-grupo { margin-top: 16px; }

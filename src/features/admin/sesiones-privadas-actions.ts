@@ -15,6 +15,7 @@ import {
   AVISO_FALTA_MIGRACION_SERIES, COLUMNAS_SERIE, diasElegidos, diasEnTexto, diasYaRepetidos, mensajeSerieAgendada, mensajeSerieEnlace, mensajeSerieTerminada,
   type SeriePrivada,
 } from "@/src/features/studio/series-privadas-reglas";
+import { AVISO_FALTA_MIGRACION_REGISTRO, limpiarTitulo } from "@/src/features/studio/asistencia-reglas";
 import { detectarProveedor, validarEnlace } from "@/src/features/studio/enlace-clase";
 import {
   AVISO_FALTA_MIGRACION_PRIVADAS, choqueDeHorario, esFaltaDeTabla, fechaHoraLarga, mensajeAgendada, mensajeCambio, mensajeCancelada, validarAgenda,
@@ -76,6 +77,22 @@ async function motivoDeChoque(
   if (error) return esFaltaDeTabla(error) ? AVISO_FALTA_MIGRACION_PRIVADAS : legible(error);
   const choque = choqueDeHorario({ alumna_id: alumnaId, starts_at: startsAt, duracion_minutos: duracion }, data ?? []);
   return choque ? yaTieneUna(choque.starts_at) : null;
+}
+
+/**
+ * El titulo de la clase vive en clases_registro (solo lo ve Brunela). Devuelve
+ * el motivo si no se pudo guardar; la sesion ya quedo bien igual.
+ */
+async function guardarTitulo(db: ReturnType<typeof createSupabaseAdminClient>, privadaId: string, alumnaId: string, fd: FormData, userId: string): Promise<string | null> {
+  if (!fd.has("titulo")) return null;
+  const titulo = limpiarTitulo(fd.get("titulo"));
+  if (!titulo) {
+    // Borrar el titulo de una que lo tenia; si no hay registro, no hay nada que hacer.
+    const { error } = await db.from("clases_registro").update({ titulo: null, updated_by: userId }).eq("privada_id", privadaId).not("titulo", "is", null);
+    return error && !esFaltaDeTabla(error) ? legible(error) : null;
+  }
+  const { error } = await db.from("clases_registro").upsert({ privada_id: privadaId, alumna_id: alumnaId, titulo, updated_by: userId }, { onConflict: "privada_id" });
+  return error ? (esFaltaDeTabla(error) ? AVISO_FALTA_MIGRACION_REGISTRO : legible(error)) : null;
 }
 
 const yaTieneUna = (iso: string) => `Ya tiene una sesión privada el ${fechaHoraLarga(iso)}. Editá o cancelá esa en vez de agendar otra encima.`;
@@ -163,7 +180,7 @@ export async function agendarSesionPrivadaAction(fd: FormData) {
   const choque = await motivoDeChoque(db, alumnaId, v.ok.startsAt, v.ok.duracion);
   if (choque) ir(destino, "error", choque);
 
-  const { error } = await db.from("sesiones_privadas").insert({
+  const { data: creada, error } = await db.from("sesiones_privadas").insert({
     alumna_id: alumnaId,
     starts_at: v.ok.startsAt,
     duracion_minutos: v.ok.duracion,
@@ -172,12 +189,14 @@ export async function agendarSesionPrivadaAction(fd: FormData) {
     nota: v.ok.nota,
     estado: "agendada",
     created_by: user.id,
-  });
+  }).select("id").single<{ id: string }>();
   if (error) ir(destino, "error", esFaltaDeTabla(error) ? AVISO_FALTA_MIGRACION_PRIVADAS : esRepetida(error) ? yaTieneUna(v.ok.startsAt) : legible(error));
 
+  const falloTitulo = await guardarTitulo(db, creada.id, alumnaId, fd, user.id);
   const fallo = await medir("agendar privada: aviso por chat", escribirleALaAlumna(db, user.id, alumnaId, mensajeAgendada(v.ok.startsAt, !!v.ok.enlace)));
   revalidar(alumnaId);
   if (fallo) ir(destino, "error", "La sesión quedó agendada, pero no se le pudo avisar por el chat: " + fallo);
+  if (falloTitulo) ir(destino, "error", "La sesión quedó agendada y le avisamos, pero el título no se guardó: " + falloTitulo);
   ir(destino, "success", "Sesión agendada. Le avisamos por su chat privado.");
 }
 
@@ -216,12 +235,14 @@ export async function editarSesionPrivadaAction(fd: FormData) {
   }).eq("id", id);
   if (error) ir(destino, "error", esRepetida(error) ? yaTieneUna(v.ok.startsAt) : legible(error));
 
+  const falloTitulo = await guardarTitulo(db, id, actual.alumna_id as string, fd, user.id);
   const enlaceNuevo = !!v.ok.enlace && v.ok.enlace !== actual.enlace;
   const futura = Date.parse(v.ok.startsAt) + v.ok.duracion * 60000 > Date.now();
   const texto = futura ? mensajeCambio(v.ok.startsAt, cambioFecha, enlaceNuevo) : null;
   const fallo = texto ? await escribirleALaAlumna(db, user.id, actual.alumna_id as string, texto) : null;
   revalidar(actual.alumna_id as string);
   if (fallo) ir(destino, "error", "Los cambios se guardaron, pero no se le pudo avisar por el chat: " + fallo);
+  if (falloTitulo) ir(destino, "error", "Los cambios se guardaron, pero el título no: " + falloTitulo);
   ir(destino, "success", texto ? "Cambios guardados. Le avisamos por su chat privado." : "Cambios guardados.");
 }
 

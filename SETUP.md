@@ -123,6 +123,8 @@ no es el que devuelve `ls`:
                                                de tipo de correos_enviados). No redefine nada
 50. 20261229_privadas_sin_repetir.sql       <-- DESPUES de la 48. Cancela las privadas repetidas
                                                y crea dos indices unicos. No redefine nada
+51. 20261229_2_registro_de_clases.sql       <-- DESPUES de la 35. Tabla nueva (titulo, asistencia y nota de
+                                               Brunela por clase), solo la lee la admin
 ```
 
 > **La 40 (volver al estudio) se puede correr sola, despues de la 38.** Sin

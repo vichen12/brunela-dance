@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getPlanesConPrivadas } from "@/src/features/studio/sesiones-privadas-config";
 import type { PlanPago } from "@/src/features/studio/planes-de-sesion";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Heart, BookOpen, CalendarPlus, Lock, CalendarCheck, CalendarDays, Check, CreditCard, Gift, Mail, MessageCircle, Package, PlayCircle, Send, Sparkles, Target, UserPlus, X } from "lucide-react";
+import { ArrowLeft, Heart, BookOpen, CalendarPlus, Lock, CalendarCheck, NotebookPen, CalendarDays, Check, CreditCard, Gift, Mail, MessageCircle, Package, PlayCircle, Send, Sparkles, Target, UserPlus, X } from "lucide-react";
 import { AccesoGratisControles, ChipGratis, type EstadoGratis } from "@/components/acceso-gratis-admin";
 import { esFaltaDeMigracion } from "@/src/features/studio/acceso-gratis-reglas";
 import { createSupabaseAdminClient } from "@/src/lib/supabase/admin";
@@ -14,6 +14,11 @@ import { resolveI18nText } from "@/src/features/studio/helpers";
 import { requireAdmin } from "@/src/features/auth/guards";
 import { getFichaAlumna } from "@/src/features/admin/analitica/alumna";
 import { Paginacion } from "@/components/paginacion";
+import { historialDeAlumna } from "@/src/features/admin/historial-clases";
+import { FormClaseDada, HistorialClases } from "@/components/historial-clases";
+import {
+  AVISO_FALTA_MIGRACION_REGISTRO, FILTROS_HISTORIAL, filtrarHistorial, type FiltroHistorial,
+} from "@/src/features/studio/asistencia-reglas";
 import { leerSeries } from "@/src/features/admin/series-privadas";
 import { CupoMes, FormAgendarPrivada, ListaPrivadasAdmin, ListaSeriesPrivadas } from "@/components/sesiones-privadas-admin";
 import {
@@ -33,6 +38,8 @@ export const maxDuration = 60;
 
 /** Clases por pagina en «Sus últimas clases» (la ficha trae hasta 20). */
 const CLASES_POR_PAGINA = 10;
+const HISTORIAL_POR_PAGINA = 10;
+const TITULO_FILTRO: Record<FiltroHistorial, string> = { reservadas: "Todas", asistio: "Asistió", falto: "No asistió", "sin-marcar": "Sin marcar" };
 
 export const dynamic = "force-dynamic";
 
@@ -71,7 +78,7 @@ export default async function FichaAlumnaPage({ params, searchParams }: Props) {
   const db = createSupabaseAdminClient();
   const ahoraIso = new Date().toISOString();
   const [{ data: salas }, { data: reservasData }, { data: invitData }, { data: proxData }, { data: comprasData }, gratisRes, privadasRes, { data: tierData }] = await Promise.all([
-    db.from("chat_rooms").select("id").eq("type", "dm").contains("participant_ids", [user.id, id]).order("created_at", { ascending: true }).limit(1),
+    db.from("chat_rooms").select("id").eq("type", "dm").contains("participant_ids", [user.id, id]).order("created_at", { ascending: true }),
     db.from("live_session_bookings").select("status, live_sessions(id, title_i18n, starts_at, session_timezone)").eq("user_id", id).in("status", ["reserved", "waitlisted"]),
     db.from("live_session_invitations").select("live_session_id, live_sessions(id, title_i18n, starts_at, session_timezone)").eq("user_id", id),
     db.from("live_sessions").select("id, title_i18n, starts_at, session_timezone, membership_tier_required").eq("status", "scheduled").gte("starts_at", ahoraIso).order("starts_at").limit(40),
@@ -84,6 +91,29 @@ export default async function FichaAlumnaPage({ params, searchParams }: Props) {
     db.from("sesiones_privadas").select(COLUMNAS_PRIVADA).eq("alumna_id", id).order("starts_at", { ascending: false }).limit(40),
     db.from("profiles").select("membership_tier").eq("id", id).maybeSingle(),
   ]);
+  // TODAS las salas privadas de las dos: hubo alumnas con mas de una, y leer
+  // solo la primera hacia que "faltaran" mensajes. Y todo lo demas en paralelo:
+  // antes eran siete viajes a la base, uno detras del otro.
+  const salasIds = (salas ?? []).map((x) => x.id as string);
+  const salaId = salasIds[0] ?? null;
+  const [mensajesRes, suyosRes, seriesRes, historialRes, planesConPrivadas, volverLectura, volverDisponible, volverNovedades] = await Promise.all([
+    salaId
+      ? db.from("chat_messages").select("id, content, created_at, user_id, author_name", { count: "exact" }).in("room_id", salasIds).eq("is_deleted", false).order("created_at", { ascending: false }).limit(30)
+      : { data: [] as { id: string; content: string; created_at: string; user_id: string; author_name: string | null }[], count: 0 },
+    salaId
+      ? db.from("chat_messages").select("id", { count: "exact", head: true }).in("room_id", salasIds).eq("is_deleted", false).eq("user_id", id)
+      : { count: 0 },
+    privadasRes.error ? null : leerSeries(db, { alumnaId: id }),
+    historialDeAlumna(db, id),
+    getPlanesConPrivadas(),
+    leerCandidatasVolver(db, { soloIds: [id] }).catch((e: unknown) => {
+      console.error("[ficha] volver:", e instanceof Error ? e.message : String(e));
+      return null;
+    }),
+    registroVolverDisponible(db),
+    leerNovedades(db),
+  ]);
+  const seriesPrivadas = seriesRes ?? [];
   const gratisDisponible = !gratisRes.error;
   if (gratisRes.error && !esFaltaDeMigracion(gratisRes.error)) console.error("[ficha] acceso gratis:", gratisRes.error.message);
   const gratis: EstadoGratis | null = gratisRes.data
@@ -92,22 +122,28 @@ export default async function FichaAlumnaPage({ params, searchParams }: Props) {
   const privadasDisponible = !privadasRes.error;
   if (privadasRes.error && !esFaltaDeTabla(privadasRes.error)) console.error("[ficha] sesiones privadas:", privadasRes.error.message);
   const privadas = (privadasRes.data ?? []) as SesionPrivada[];
-  const seriesPrivadas = (privadasDisponible ? await leerSeries(db, { alumnaId: id }) : null) ?? [];
   const ahoraMs = Date.now();
+
+  // Su historial con Brunela: privadas y en vivo. De aca salen las dos cifras
+  // de arriba, que antes solo miraban las clases en vivo y daban siempre 0.
+  const { clases: historial, disponible: registroDisponible } = historialRes;
+  const cuantasDe = Object.fromEntries(FILTROS_HISTORIAL.map((x) => [x, filtrarHistorial(historial, x, ahoraMs).length])) as Record<FiltroHistorial, number>;
+  const filtro: FiltroHistorial = FILTROS_HISTORIAL.find((x) => x === sp.historial) ?? "reservadas";
+  const filtradas = filtrarHistorial(historial, filtro, ahoraMs);
+  const paginaHistorial = Math.min(Math.max(0, Math.floor(Number(sp.phist)) || 0), Math.max(1, Math.ceil(filtradas.length / HISTORIAL_POR_PAGINA)) - 1);
+  const hrefHistorial = (x: FiltroHistorial, n = 0) => `/admin/users/${id}?historial=${x}${n > 0 ? `&phist=${n}` : ""}#historial`;
   // Proximas primero (de la mas cercana a la mas lejana); despues, las pasadas
   // y canceladas recientes, hasta 6.
   const privadasProximas = privadas.filter((s) => s.estado === "agendada" && finDe(s) > ahoraMs).reverse();
   const privadasPasadas = privadas.filter((s) => !(s.estado === "agendada" && finDe(s) > ahoraMs)).slice(0, 6);
   // Que planes traen privadas lo configura Brunela (2026-11-10); antes aca
   // decia "Principal" fijo aunque hubiera sumado otro plan.
-  const planesConPrivadas = await getPlanesConPrivadas();
   const esPrincipal = planesConPrivadas.includes(tierData?.membership_tier as PlanPago);
   const privadasDelMes = contarDelMes(privadas, claveMes(ahoraMs));
-  const salaId = salas?.[0]?.id ?? null;
-  const { data: mensajesData } = salaId
-    ? await db.from("chat_messages").select("id, content, created_at, user_id, author_name, is_deleted").eq("room_id", salaId).eq("is_deleted", false).order("created_at", { ascending: false }).limit(6)
-    : { data: [] as { id: string; content: string; created_at: string; user_id: string; author_name: string | null; is_deleted: boolean }[] };
-  const mensajes = [...(mensajesData ?? [])].reverse();
+  const titulosPrivadas = Object.fromEntries(historial.flatMap((c) => (c.tituloPropio ? [[c.id, c.tituloPropio]] : [])));
+  const mensajes = [...(mensajesRes.data ?? [])].reverse();
+  const deElla = suyosRes.count ?? 0;
+  const deBrunela = Math.max(0, (mensajesRes.count ?? 0) - deElla);
   type Ses = { id: string; title_i18n: Record<string, string>; starts_at: string; session_timezone: string };
   const una = <T,>(x: T | T[] | null): T | null => (Array.isArray(x) ? x[0] ?? null : x);
   const futura = (x: Ses | null): x is Ses => Boolean(x && x.starts_at >= ahoraIso);
@@ -123,14 +159,6 @@ export default async function FichaAlumnaPage({ params, searchParams }: Props) {
   // plan, pack, regalo vigente o es admin, la lectura no la devuelve y la
   // seccion no aparece: el boton del mail lleva a elegir plan, y a quien ya
   // entra al estudio /registro/plan la manda de vuelta al estudio.
-  const [volverLectura, volverDisponible, volverNovedades] = await Promise.all([
-    leerCandidatasVolver(db, { soloIds: [id] }).catch((e: unknown) => {
-      console.error("[ficha] volver:", e instanceof Error ? e.message : String(e));
-      return null;
-    }),
-    registroVolverDisponible(db),
-    leerNovedades(db),
-  ]);
   const volver = volverLectura?.candidatas[0] ?? null;
   const fechaCorta = (iso: string) => new Date(iso).toLocaleDateString("es-ES", { day: "numeric", month: "long", timeZone: "Europe/Madrid" });
 
@@ -144,12 +172,12 @@ export default async function FichaAlumnaPage({ params, searchParams }: Props) {
   const editarPlan = `/admin/users?q=${encodeURIComponent(f.perfil.email)}&editar=${id}#editar-${id}`;
 
   // Los iconos se renderizan aca mismo (server component): no cruzan a cliente.
-  const datos = [
+  const datos: { valor: number; etiqueta: string; icono: React.ReactNode; href?: string; sub?: string }[] = [
     { valor: f.actividad.clasesEmpezadas, etiqueta: "Clases empezadas", icono: <PlayCircle size={18} strokeWidth={2.2} aria-hidden="true" /> },
     { valor: f.actividad.clasesTerminadas, etiqueta: "Clases terminadas", icono: <Check size={18} strokeWidth={2.4} aria-hidden="true" /> },
-    { valor: f.reservas.total, etiqueta: "Sesiones reservadas", icono: <CalendarDays size={18} strokeWidth={2.2} aria-hidden="true" /> },
-    { valor: f.reservas.asistio, etiqueta: "A las que asistió", icono: <CalendarCheck size={18} strokeWidth={2.2} aria-hidden="true" /> },
-    { valor: f.mensajes, etiqueta: "Mensajes enviados", icono: <MessageCircle size={18} strokeWidth={2.2} aria-hidden="true" /> },
+    { valor: cuantasDe.reservadas, etiqueta: "Sesiones reservadas", href: hrefHistorial("reservadas"), icono: <CalendarDays size={18} strokeWidth={2.2} aria-hidden="true" /> },
+    { valor: cuantasDe.asistio, etiqueta: "A las que asistió", href: hrefHistorial("asistio"), sub: cuantasDe["sin-marcar"] ? `${cuantasDe["sin-marcar"]} sin marcar` : undefined, icono: <CalendarCheck size={18} strokeWidth={2.2} aria-hidden="true" /> },
+    { valor: deBrunela + deElla, etiqueta: "Mensajes en su chat", href: "#mensajes", sub: `${deBrunela} de tu lado · ${deElla} de ella`, icono: <MessageCircle size={18} strokeWidth={2.2} aria-hidden="true" /> },
   ];
 
   return (
@@ -206,13 +234,19 @@ export default async function FichaAlumnaPage({ params, searchParams }: Props) {
 
       {/* Numeros de un vistazo */}
       <div className="fa-datos">
-        {datos.map((d) => (
-          <div key={d.etiqueta} className="fa-dato">
-            <span className="fa-burbuja">{d.icono}</span>
-            <p className="fa-dato-num">{d.valor}</p>
-            <p className="fa-dato-etq">{d.etiqueta}</p>
-          </div>
-        ))}
+        {datos.map((d) => {
+          const dentro = (
+            <>
+              <span className="fa-burbuja">{d.icono}</span>
+              <p className="fa-dato-num">{d.valor}</p>
+              <p className="fa-dato-etq">{d.etiqueta}</p>
+              {d.sub && <p className="fa-dato-sub">{d.sub}</p>}
+            </>
+          );
+          return d.href
+            ? <Link key={d.etiqueta} href={d.href as never} className="fa-dato fa-dato--link">{dentro}</Link>
+            : <div key={d.etiqueta} className="fa-dato">{dentro}</div>;
+        })}
       </div>
 
       <div className="fa-grilla">
@@ -322,7 +356,7 @@ export default async function FichaAlumnaPage({ params, searchParams }: Props) {
             <span className="fa-burbuja"><MessageCircle size={18} strokeWidth={2.2} aria-hidden="true" /></span>
             <div>
               <h2 className="fa-h2">Chat</h2>
-              <p className="fa-sub">Le llega a su chat privado con vos.</p>
+              <p className="fa-sub">{deBrunela + deElla > mensajes.length ? `Los últimos ${mensajes.length} de ${deBrunela + deElla}. ` : ""}Le llega a su chat privado con vos.</p>
             </div>
             {salaId && <Link href={`/admin/mensajes?user=${id}` as never} className="fa-mini">Abrir chat</Link>}
           </div>
@@ -409,16 +443,16 @@ export default async function FichaAlumnaPage({ params, searchParams }: Props) {
           <span className="fa-burbuja fa-burbuja--melo"><Lock size={18} strokeWidth={2.2} aria-hidden="true" /></span>
           <div>
             <h2 className="fa-h2">Sesiones privadas</h2>
-            <p className="fa-sub">{esPrincipal ? `Su plan trae ${CUPO_MENSUAL} por mes.` : "Uno a uno, por Meet o Zoom."}</p>
+            <p className="fa-sub">{esPrincipal ? `Su plan trae ${CUPO_MENSUAL} por mes. Vos podés agendarle todas las que quieras.` : "Uno a uno, por Meet o Zoom. Todas las que quieras."}</p>
           </div>
-          {privadasDisponible && esPrincipal && <span className="fa-mini-cupo"><CupoMes hechas={privadasDelMes} cupo={CUPO_MENSUAL} /></span>}
+          {privadasDisponible && <span className="fa-mini-cupo"><CupoMes hechas={privadasDelMes} /></span>}
         </div>
         {!privadasDisponible ? (
           <div role="status" className="ad-aviso ad-aviso--error">{AVISO_FALTA_MIGRACION_PRIVADAS}</div>
         ) : (
           <>
             <ListaSeriesPrivadas series={seriesPrivadas} volverA={`/admin/users/${id}#privadas`} />
-            <ListaPrivadasAdmin sesiones={privadasProximas} volverA={`/admin/users/${id}#privadas`} vacio="No tiene ninguna sesión privada agendada." />
+            <ListaPrivadasAdmin sesiones={privadasProximas} titulos={titulosPrivadas} volverA={`/admin/users/${id}#privadas`} vacio="No tiene ninguna sesión privada agendada." />
             <details className="fa-agendar" open={privadasProximas.length === 0 && esPrincipal}>
               <summary><CalendarPlus size={15} strokeWidth={2.2} aria-hidden="true" /> Agendar una sesión privada</summary>
               <FormAgendarPrivada alumnaId={id} nombre={nombre} volverA={`/admin/users/${id}#privadas`} />
@@ -426,10 +460,41 @@ export default async function FichaAlumnaPage({ params, searchParams }: Props) {
             {privadasPasadas.length > 0 && (
               <details className="fa-agendar fa-agendar--suave">
                 <summary>Anteriores y canceladas ({privadasPasadas.length})</summary>
-                <ListaPrivadasAdmin sesiones={privadasPasadas} volverA={`/admin/users/${id}#privadas`} />
+                <ListaPrivadasAdmin sesiones={privadasPasadas} titulos={titulosPrivadas} volverA={`/admin/users/${id}#privadas`} />
               </details>
             )}
           </>
+        )}
+      </section>
+
+      {/* Cuando fue cada clase, si asistio y que paso */}
+      <section id="historial" className="fa-tarjeta fa-ancla">
+        <div className="fa-tarjeta-cab">
+          <span className="fa-burbuja"><NotebookPen size={18} strokeWidth={2.2} aria-hidden="true" /></span>
+          <div>
+            <h2 className="fa-h2">Sus clases con vos</h2>
+            <p className="fa-sub">Privadas y en vivo. Tocá una para ponerle título, marcar si asistió y dejarte una nota.</p>
+          </div>
+        </div>
+        {!registroDisponible && <div role="status" className="ad-aviso ad-aviso--error">{AVISO_FALTA_MIGRACION_REGISTRO}</div>}
+        <nav className="fa-filtros" aria-label="Filtrar sus clases">
+          {FILTROS_HISTORIAL.map((x) => (
+            <Link key={x} href={hrefHistorial(x) as never} className={"fa-filtro" + (x === filtro ? " es-activo" : "")} aria-current={x === filtro ? "true" : undefined}>
+              {TITULO_FILTRO[x]} <b>{cuantasDe[x]}</b>
+            </Link>
+          ))}
+        </nav>
+        <HistorialClases
+          clases={filtradas.slice(paginaHistorial * HISTORIAL_POR_PAGINA, (paginaHistorial + 1) * HISTORIAL_POR_PAGINA)}
+          volverA={hrefHistorial(filtro, paginaHistorial)}
+          vacio={historial.length ? "No hay clases en este filtro." : "Todavía no tuvo ninguna clase con vos."}
+        />
+        <Paginacion pagina={paginaHistorial} total={filtradas.length} porPagina={HISTORIAL_POR_PAGINA} href={(n) => hrefHistorial(filtro, n)} />
+        {registroDisponible && privadasDisponible && (
+          <details className="fa-agendar fa-agendar--suave">
+            <summary>Cargar una clase que ya diste</summary>
+            <FormClaseDada alumnaId={id} volverA={hrefHistorial("reservadas")} />
+          </details>
         )}
       </section>
 
@@ -561,6 +626,14 @@ const CSS = `
 .fa-dato:nth-child(5n+5) { background: linear-gradient(160deg, #FFE1E1, #FFF7F7 78%); }
 .fa-dato .fa-burbuja { background: #fff; box-shadow: var(--sombra); }
 .fa-dato-num { margin-top: 14px; font-weight: 900; font-size: 36px; line-height: 1; letter-spacing: -0.03em; color: var(--ink); }
+.fa-dato--link { display: block; text-decoration: none; cursor: pointer; }
+.fa-dato--link:focus-visible { outline: 3px solid rgba(230,79,85,.35); outline-offset: 2px; }
+.fa-dato-sub { margin-top: 4px; font-size: 12px; font-weight: 800; color: var(--melocoton-deep); }
+.fa-filtros { display: flex; flex-wrap: wrap; gap: 8px; }
+.fa-filtro { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; border-radius: 99px; border: 1.5px solid var(--linea-fuerte); background: #fff; color: var(--ink); font-size: 13px; font-weight: 800; text-decoration: none; }
+.fa-filtro b { color: var(--muted); }
+.fa-filtro.es-activo { background: var(--rubor); border-color: var(--pink-line); color: var(--pink-deep); }
+.fa-filtro.es-activo b { color: inherit; }
 .fa-dato-etq { margin-top: 6px; font-size: 13px; font-weight: 800; color: var(--muted); }
 
 .fa-burbuja { width: 40px; height: 40px; border-radius: 14px; flex-shrink: 0; display: grid; place-items: center; background: var(--rubor); color: var(--pink-deep); }

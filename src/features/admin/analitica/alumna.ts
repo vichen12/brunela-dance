@@ -48,8 +48,6 @@ export type FichaAlumna = {
     clasesTerminadas: number;
   };
   clases: ClaseDeLaAlumna[];
-  reservas: { total: number; asistio: number; cancelo: number };
-  mensajes: number;
 };
 
 const OBJETIVO_ETIQUETA: Record<string, string> = {
@@ -90,8 +88,6 @@ export async function getFichaAlumna(userId: string): Promise<FichaAlumna | null
     { data: perfil },
     { data: suscripciones },
     { data: progreso },
-    { data: reservas },
-    { count: mensajes },
     { data: eventos },
   ] = await Promise.all([
     supabase
@@ -110,14 +106,6 @@ export async function getFichaAlumna(userId: string): Promise<FichaAlumna | null
       .eq("user_id", userId)
       .order("updated_at", { ascending: false }),
     supabase
-      .from("live_session_bookings")
-      .select("status, attended_at")
-      .eq("user_id", userId),
-    supabase
-      .from("chat_messages")
-      .select("*", { count: "exact", head: true })
-      .eq("user_id", userId),
-    supabase
       .from("activity_events")
       .select("occurred_at")
       .eq("user_id", userId)
@@ -128,7 +116,6 @@ export async function getFichaAlumna(userId: string): Promise<FichaAlumna | null
   if (!perfil) return null;
 
   const G = progreso ?? [];
-  const R = reservas ?? [];
 
   // Misma logica que el panel: el mayor entre el progreso y los eventos. Hoy
   // manda el progreso porque activity_events esta vacia; en cuanto se llene,
@@ -185,11 +172,5 @@ export async function getFichaAlumna(userId: string): Promise<FichaAlumna | null
         cuando: g.updated_at,
       };
     }),
-    reservas: {
-      total: R.length,
-      asistio: R.filter((r) => r.attended_at !== null).length,
-      cancelo: R.filter((r) => r.status === "canceled").length,
-    },
-    mensajes: mensajes ?? 0,
   };
 }

@@ -8,6 +8,8 @@ import { RepetirSemanal } from "@/components/repetir-semanal";
 import { diasEnTexto, type SeriePrivada } from "@/src/features/studio/series-privadas-reglas";
 import { ProveedorIcono } from "@/components/proveedor-icono";
 import { NOMBRE_PROVEEDOR } from "@/src/features/studio/enlace-clase";
+import { MAX_TITULO } from "@/src/features/studio/asistencia-reglas";
+import { marcarClaseAction } from "@/src/features/admin/asistencia-actions";
 import {
   agendarSesionPrivadaAction, cancelarSesionPrivadaAction, editarSesionPrivadaAction, enlaceDeSeriePrivadaAction, frenarSeriePrivadaAction,
 } from "@/src/features/admin/sesiones-privadas-actions";
@@ -28,7 +30,7 @@ import {
 
 const OPCIONES_DURACION = DURACIONES.map((m) => ({ value: String(m), label: m === 60 ? "1 hora" : m === 120 ? "2 horas" : m > 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min` }));
 
-function Campos({ fecha, hora, duracion, enlace, nota, idBase }: { fecha?: string; hora?: string; duracion?: number; enlace?: string | null; nota?: string | null; idBase: string }) {
+function Campos({ fecha, hora, duracion, enlace, nota, titulo, idBase }: { titulo?: string | null; fecha?: string; hora?: string; duracion?: number; enlace?: string | null; nota?: string | null; idBase: string }) {
   return (
     <>
       {/* <div> y no <label>: adentro hay botones, y un label reenvia el clic
@@ -44,6 +46,10 @@ function Campos({ fecha, hora, duracion, enlace, nota, idBase }: { fecha?: strin
       <label className="spa-campo">
         <span>Duración</span>
         <Desplegable name="duracion" defaultValue={String(duracion ?? DURACION_POR_DEFECTO)} opciones={OPCIONES_DURACION} />
+      </label>
+      <label className="spa-campo spa-campo--ancho">
+        <span>Título de la clase <small>(opcional, solo lo ves vos)</small></span>
+        <input type="text" name="titulo" maxLength={MAX_TITULO} autoComplete="off" defaultValue={titulo ?? ""} placeholder="Ej.: Giros y port de bras" />
       </label>
       <label className="spa-campo spa-campo--ancho">
         <span>Enlace de Meet o Zoom <small>(opcional, lo podés cargar después)</small></span>
@@ -94,7 +100,8 @@ export function FormAgendarPrivada({
       <RepetirSemanal />
       <div className="spa-pie">
         <p className="spa-ayuda">
-          {nombre ? `A ${nombre} le llega un mensaje a su chat privado con el día y la hora.` : "A la alumna le llega un mensaje a su chat privado con el día y la hora."}
+          {nombre ? `A ${nombre} le llega un mensaje a su chat privado con el día y la hora.` : "A la alumna le llega un mensaje a su chat privado con el día y la hora."}{" "}
+          Podés agendarle todas las que quieras. Si se repite cada semana, el título se lo ponés después a cada una.
         </p>
         <BotonEnviar className="spa-btn spa-btn--lleno" pendingLabel="Agendando…">
           <CalendarPlus size={16} strokeWidth={2.2} aria-hidden="true" /> Agendar sesión
@@ -158,12 +165,14 @@ export function ListaSeriesPrivadas({ series, volverA, nombreDe }: { series: Ser
 
 /** Las sesiones de una o varias alumnas, con editar y cancelar. */
 export function ListaPrivadasAdmin({
-  sesiones, volverA, nombreDe, vacio = "No hay sesiones privadas.",
+  sesiones, volverA, nombreDe, titulos, vacio = "No hay sesiones privadas.",
 }: {
   sesiones: SesionPrivada[];
   volverA: string;
   /** Si viene, se muestra el nombre de la alumna en cada fila (pantalla general). */
   nombreDe?: Record<string, string>;
+  /** id de la sesion -> titulo que le puso Brunela. */
+  titulos?: Record<string, string>;
   vacio?: string;
 }) {
   if (sesiones.length === 0) return <><style>{CSS}</style><p className="spa-vacio">{vacio}</p></>;
@@ -186,6 +195,7 @@ export function ListaPrivadasAdmin({
                   {nombreDe?.[s.alumna_id] ? <><a href={`/admin/users/${s.alumna_id}#privadas`}>{nombreDe[s.alumna_id]}</a> · </> : null}
                   {fechaHoraCorta(s.starts_at)}
                 </p>
+                {titulos?.[s.id] && <p className="spa-fila-clase">{titulos[s.id]}</p>}
                 <p className="spa-fila-meta">
                   <span><Clock size={12} strokeWidth={2.4} aria-hidden="true" /> {s.duracion_minutos} min</span>
                   {estado === "cancelada" ? (
@@ -210,10 +220,12 @@ export function ListaPrivadasAdmin({
                 </summary>
                 <form action={editarSesionPrivadaAction} className="spa-form">
                   <input type="hidden" name="id" value={s.id} />
+                  <input type="hidden" name="tipo" value="privada" />
                   <input type="hidden" name="volverA" value={volverA} />
-                  <Campos fecha={fecha} hora={hora} duracion={s.duracion_minutos} enlace={s.enlace} nota={s.nota} idBase={s.id} />
+                  <Campos fecha={fecha} hora={hora} duracion={s.duracion_minutos} enlace={s.enlace} nota={s.nota} titulo={titulos?.[s.id]} idBase={s.id} />
                   <div className="spa-pie">
                     {editable ? (
+                      <span className="spa-pie-izq">
                       <BotonEnviar
                         className="spa-btn"
                         formAction={cancelarSesionPrivadaAction}
@@ -222,6 +234,17 @@ export function ListaPrivadasAdmin({
                       >
                         <X size={15} strokeWidth={2.4} aria-hidden="true" /> Cancelar sesión
                       </BotonEnviar>
+                      <BotonEnviar
+                        className="spa-btn"
+                        formAction={marcarClaseAction}
+                        name="asistencia"
+                        value="cancelo_tarde"
+                        pendingLabel="Guardando…"
+                        confirmar="¿Marcar que canceló tarde? La sesión no se da, pero cuenta en sus sesiones del mes."
+                      >
+                        Canceló tarde
+                      </BotonEnviar>
+                      </span>
                     ) : <span />}
                     <BotonEnviar className="spa-btn spa-btn--lleno" pendingLabel="Guardando…">
                       <Check size={16} strokeWidth={2.4} aria-hidden="true" /> Guardar cambios
@@ -238,14 +261,13 @@ export function ListaPrivadasAdmin({
   );
 }
 
-/** Pastilla "1/2 este mes". */
-export function CupoMes({ hechas, cupo }: { hechas: number; cupo: number }) {
-  const lleno = hechas >= cupo;
+/** Pastilla "3 este mes". Las que trae el plan son una referencia, no un tope. */
+export function CupoMes({ hechas, cupo }: { hechas: number; cupo?: number }) {
   return (
     <>
       <style>{CSS}</style>
-      <span className={"spa-cupo" + (lleno ? " es-lleno" : "")} title={`${hechas} de ${cupo} sesiones privadas este mes`}>
-        <b>{hechas}/{cupo}</b> este mes
+      <span className="spa-cupo">
+        <b>{hechas}</b> este mes{cupo ? ` · el plan trae ${cupo}` : ""}
       </span>
     </>
   );
@@ -262,6 +284,7 @@ const CSS = `
 .spa-campo input:focus, .spa-campo textarea:focus { border-color: var(--pink); box-shadow: 0 0 0 4px rgba(230,79,85,.1); }
 .spa-campo .dsp-boton { border-color: var(--linea-fuerte); }
 .spa-pie { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.spa-pie-izq { display: flex; flex-wrap: wrap; gap: 8px; }
 .spa-ayuda { flex: 1 1 220px; font-size: 12.5px; color: var(--muted); }
 .spa-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 44px; padding: 0 18px; border-radius: 99px; border: 1.5px solid var(--linea-fuerte); background: #fff; color: var(--ink); font: inherit; font-size: 13.5px; font-weight: 800; cursor: pointer; transition: background .2s, border-color .2s, transform .3s var(--curva); }
 .spa-btn:hover { background: var(--rubor); border-color: var(--pink-line); transform: translateY(-1px); }
@@ -279,6 +302,7 @@ const CSS = `
 .spa-fila-titulo { font-size: 14.5px; font-weight: 900; color: var(--ink); text-transform: capitalize; }
 .spa-fila-titulo a { color: inherit; text-decoration: none; }
 .spa-fila-titulo a:hover { color: var(--pink-deep); text-decoration: underline; }
+.spa-fila-clase { margin-top: 2px; font-size: 13.5px; font-weight: 800; color: var(--pink-deep); overflow-wrap: anywhere; }
 .spa-fila-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; font-size: 12.5px; color: var(--muted); }
 .spa-fila-meta > span { display: inline-flex; align-items: center; gap: 4px; }
 .spa-chip { padding: 2px 9px; border-radius: 99px; font-size: 11.5px; font-weight: 800; background: var(--crema); color: var(--muted); }
@@ -295,7 +319,6 @@ const CSS = `
 .spa-editar[open] > .spa-form { margin-top: 10px; }
 .spa-cupo { display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px; border-radius: 99px; font-size: 12px; font-weight: 700; color: var(--melocoton-deep); background: #FFF4E8; white-space: nowrap; }
 .spa-cupo b { font-weight: 900; }
-.spa-cupo.es-lleno { background: var(--rubor); color: var(--pink-deep); }
 @media (max-width: 640px) {
   .spa-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: 14px; }
   .spa-campo:nth-of-type(3) { grid-column: 1 / -1; }
