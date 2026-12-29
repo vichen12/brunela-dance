@@ -10,6 +10,7 @@ import { CampoFechaHora } from "@/components/campo-fecha-hora";
 import { useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { BotonEnviar } from "@/components/boton-enviar";
+import { useRefrescar } from "@/components/usar-refrescar";
 import { AdminDrawer, BloqueAvanzado, botonBorrar, botonPrincipal, campoSuave, etiquetaSuave } from "@/components/admin-drawer";
 import {
   addVideoToPackAction,
@@ -243,8 +244,40 @@ function CerrarAlGuardar({ onExito }: { onExito: () => void }) {
  *    la accion de guardar.
  */
 function ClasesDelPack({ pack, elegibles }: { pack: PackAdmin; elegibles: ClaseElegible[] }) {
-  const yaEstan = new Set(pack.clases.map((c) => c.id));
+  const refrescar = useRefrescar();
+  // Lo que ya confirmo el servidor y la pantalla todavia no trajo.
+  const [puestas, setPuestas] = useState<ClaseElegible[]>([]);
+  const [sacadas, setSacadas] = useState<string[]>([]);
+  const [fallo, setFallo] = useState<string | null>(null);
+  const firma = pack.clases.map((c) => c.id).join();
+  useEffect(() => { setPuestas([]); setSacadas([]); }, [firma]);
+
+  const clases = [...pack.clases, ...puestas.filter((c) => !pack.clases.some((x) => x.id === c.id))].filter((c) => !sacadas.includes(c.id));
+  const yaEstan = new Set(clases.map((c) => c.id));
   const disponibles = elegibles.filter((c) => !yaEstan.has(c.id));
+
+  async function mandar(accion: typeof addVideoToPackAction, fd: FormData, alSalirBien: () => void) {
+    setFallo(null);
+    try {
+      const r = await accion(fd);
+      if (!r.ok) return setFallo(r.mensaje ?? "No se pudo guardar.");
+      alSalirBien();
+      refrescar();
+    } catch {
+      setFallo("No se pudo guardar. Fijate la conexión y probá de nuevo.");
+    }
+  }
+  const agregar = (fd: FormData) => mandar(addVideoToPackAction, fd, () => {
+    const c = elegibles.find((x) => x.id === fd.get("videoId"));
+    if (!c) return;
+    setPuestas((l) => [...l, c]);
+    setSacadas((l) => l.filter((id) => id !== c.id));
+  });
+  const quitar = (fd: FormData) => mandar(removeVideoFromPackAction, fd, () => {
+    const id = String(fd.get("videoId"));
+    setSacadas((l) => [...l, id]);
+    setPuestas((l) => l.filter((c) => c.id !== id));
+  });
 
   return (
     <section className="adr-caja" style={{ marginTop: 24 }}>
@@ -254,7 +287,7 @@ function ClasesDelPack({ pack, elegibles }: { pack: PackAdmin; elegibles: ClaseE
         </span>
         Clases del pack
         <span style={{ marginLeft: "auto", fontSize: 12.5, fontWeight: 800, color: "#8A6F68", background: "#fff", padding: "4px 11px", borderRadius: 99 }}>
-          {pack.clases.length}
+          {clases.length}
         </span>
       </p>
       <p style={{ fontSize: 13, color: "#8A6F68", lineHeight: 1.55, marginBottom: 14 }}>
@@ -263,13 +296,14 @@ function ClasesDelPack({ pack, elegibles }: { pack: PackAdmin; elegibles: ClaseE
       </p>
 
       {disponibles.length > 0 && (
-        <form action={addVideoToPackAction} style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "flex-end", marginBottom: 14 }}>
+        <form action={agregar} style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "flex-end", marginBottom: 14 }}>
           <input type="hidden" name="packId" value={pack.id} />
           {/* Sin <F>: si es un <label>, tocar una opcion de la lista vuelve a
               activar el campo de adentro y la lista no se cierra. */}
           <div style={{ flex: "1 1 220px", minWidth: 0 }}>
             <span style={{ ...etiquetaSuave, display: "block", marginBottom: 6 }}>Agregar una clase</span>
             <ElegirConBuscador
+              key={clases.length}
               name="videoId"
               required
               etiqueta="Agregar una clase"
@@ -283,19 +317,21 @@ function ClasesDelPack({ pack, elegibles }: { pack: PackAdmin; elegibles: ClaseE
         </form>
       )}
 
-      {pack.clases.length === 0 ? (
+      {fallo && <p role="alert" style={{ margin: "0 0 12px", fontSize: 13, fontWeight: 700, color: "#8A2E32" }}>{fallo}</p>}
+
+      {clases.length === 0 ? (
         <p style={{ fontSize: 13, color: "#8A6F68" }}>
           Todavía no tiene ninguna clase. Sin al menos una, no se puede publicar.
         </p>
       ) : (
         <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 8 }}>
-          {pack.clases.map((c) => (
+          {clases.map((c) => (
             <li key={c.id} style={{
               display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10,
               background: "#fff", border: "1px solid #F3E3DC", borderRadius: 18, padding: "8px 8px 8px 14px",
             }}>
               <span style={{ fontSize: 13.5, fontWeight: 700, color: "#3B2A2C", minWidth: 0 }}>{c.titulo}</span>
-              <form action={removeVideoFromPackAction}>
+              <form action={quitar}>
                 <input type="hidden" name="packId" value={pack.id} />
                 <input type="hidden" name="videoId" value={c.id} />
                 <BotonEnviar pendingLabel="…" style={{

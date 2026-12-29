@@ -34,7 +34,40 @@ export type AjusteNovedades = {
   tipos: ("clase" | "plan" | "pack")[];
   /** Claves ("pack-iniciacion") que no se muestran aunque sean recientes. */
   ocultas: string[];
+  /**
+   * Lo que Brunela puso a mano, con la fecha en que lo puso: desde ahi se
+   * cuentan los dias. Un pack rehecho conserva su fecha de creacion y nunca
+   * volvia a ser "nuevo" (2026-12-29).
+   */
+  destacadas: Record<string, string>;
 };
+
+const CLAVE_VALIDA = /^(clase|plan|pack)-[\w-]{1,160}$/;
+export const esClaveDeNovedad = (c: string) => CLAVE_VALIDA.test(c);
+const MAXIMO_DESTACADAS = 40;
+
+/** Las destacadas validas, las mas nuevas si son muchas. */
+function leerDestacadas(crudo: unknown): Record<string, string> {
+  if (!crudo || typeof crudo !== "object" || Array.isArray(crudo)) return {};
+  return Object.fromEntries(
+    Object.entries(crudo as Record<string, unknown>)
+      .filter((e): e is [string, string] => esClaveDeNovedad(e[0]) && typeof e[1] === "string" && !Number.isNaN(Date.parse(e[1])))
+      .sort((a, b) => Date.parse(b[1]) - Date.parse(a[1]))
+      .slice(0, MAXIMO_DESTACADAS)
+  );
+}
+
+/** Desde cuando es novedad: lo ultimo entre que se publico y que ella la puso. */
+export function fechaDeNovedad(n: { clave: string; fecha: string }, ajuste: AjusteNovedades): string {
+  const puesta = ajuste.destacadas[n.clave];
+  return puesta && Date.parse(puesta) > Date.parse(n.fecha) ? puesta : n.fecha;
+}
+
+/** Puesta a mano y todavia dentro del plazo. */
+export function destacadaVigente(clave: string, ajuste: AjusteNovedades, ahora = Date.now()): boolean {
+  const puesta = ajuste.destacadas[clave];
+  return !!puesta && !ajuste.ocultas.includes(clave) && Date.parse(puesta) >= ahora - ajuste.dias * 86_400_000;
+}
 
 /** Lo guardado, con cada dato en su valor de siempre si falta o no es valido. */
 export function normalizarNovedades(crudo: unknown): AjusteNovedades {
@@ -48,6 +81,7 @@ export function normalizarNovedades(crudo: unknown): AjusteNovedades {
     dias: dias >= 1 ? Math.min(dias, 180) : DIAS_DE_NOVEDAD,
     tipos: tipos.length ? tipos : todos,
     ocultas: Array.isArray(v.ocultas) ? v.ocultas.filter((c): c is string => typeof c === "string") : [],
+    destacadas: leerDestacadas(v.destacadas),
   };
 }
 
@@ -73,8 +107,9 @@ export function ordenarNovedades(lista: Novedad[], ahora = Date.now(), ajuste: A
   const corte = ahora - ajuste.dias * 86_400_000;
   const porFecha = (a: Novedad, b: Novedad) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime();
   const recientes = lista
+    .map((n) => ({ ...n, fecha: fechaDeNovedad(n, ajuste) }))
     .filter((n) => new Date(n.fecha).getTime() >= corte)
-    .filter((n) => n.tipo === "anuncio" || ajuste.tipos.includes(n.tipo))
+    .filter((n) => n.tipo === "anuncio" || ajuste.tipos.includes(n.tipo) || destacadaVigente(n.clave, ajuste, ahora))
     .filter((n) => !ajuste.ocultas.includes(n.clave))
     .filter((n) => !(n.tipo === "anuncio" && n.titulo.startsWith(PREFIJO_ANUNCIO_DE_PACK)))
     .sort(porFecha);

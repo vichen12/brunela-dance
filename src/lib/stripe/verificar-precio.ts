@@ -1,5 +1,5 @@
 import Stripe from "stripe";
-import { stripeMode, type StripeMode } from "@/src/lib/stripe/catalog";
+import { stripeMode, type StripeMode } from "./catalog";
 
 /**
  * Le pregunta a Stripe cuanto vale de verdad un price id.
@@ -40,7 +40,27 @@ import { stripeMode, type StripeMode } from "@/src/lib/stripe/catalog";
  *    Esto es solo un aviso: si no llega a tiempo la pantalla dice "No pude
  *    consultar Stripe ahora" y sigue. Por eso sin reintentos.
  */
-const ESPERA_LECTURA = { timeout: 5_000, maxNetworkRetries: 0 };
+const ESPERA_LECTURA = { timeout: 3_000, maxNetworkRetries: 0 };
+
+/**
+ * Lo que Stripe ya contesto, en la memoria del servidor.
+ *
+ * 🔴 CADA BOTON DE /admin/packs VOLVIA A PREGUNTAR POR TODOS LOS PACKS (2026-12-29).
+ *    Agregar una clase a un pack guarda en el acto, pero el boton sigue en
+ *    "Agregando…" hasta que la pantalla se vuelve a armar, y armarla eran N
+ *    consultas a Stripe por algo que no habia cambiado.
+ *
+ * ⚠️ NO USAR unstable_cache ACA. revalidatePath("/admin/packs") tambien vence
+ *    lo cacheado que lee esa ruta, o sea que se vaciaria justo al apretar un
+ *    boton, que es cuando hace falta.
+ *
+ * No hay que invalidarlo: un precio de Stripe no se edita, se reemplaza por
+ * otro con otro codigo (asegurar-precio.ts), y el codigo es la clave de aca.
+ */
+const recordados = new Map<string, { hasta: number; r: ResultadoVerificacion }>();
+const RECUERDO_OK = 15 * 60_000;
+/** Stripe caido: que no se pague la espera en cada clic. */
+const RECUERDO_ERROR = 60_000;
 
 export type ResultadoVerificacion =
   | { estado: "ok"; importeCentimos: number; moneda: string; intervalo: string | null; apodo: string | null }
@@ -94,6 +114,17 @@ export async function verificarPrecio(
   priceId: string,
   modo: StripeMode
 ): Promise<ResultadoVerificacion> {
+  const k = `${modo}:${priceId.trim()}`;
+  const ya = recordados.get(k);
+  if (ya && ya.hasta > Date.now()) return ya.r;
+  const r = await preguntarAStripe(priceId, modo);
+  // "Archivado" o "no existe" se arreglan guardando: esos no se recuerdan.
+  if (r.estado === "ok") recordados.set(k, { r, hasta: Date.now() + RECUERDO_OK });
+  else if (r.estado === "error") recordados.set(k, { r, hasta: Date.now() + RECUERDO_ERROR });
+  return r;
+}
+
+async function preguntarAStripe(priceId: string, modo: StripeMode): Promise<ResultadoVerificacion> {
   const id = priceId.trim();
   if (!id) return { estado: "no_verificable", motivo: "sin id" };
 

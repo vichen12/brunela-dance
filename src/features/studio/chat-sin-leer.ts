@@ -71,11 +71,15 @@ export const getChatsSinLeer = cache(async (userId: string, esAdmin: boolean): P
 
   // Mensajes de todas (tambien los propios: en el modo sin migracion hacen
   // falta para saber donde contesto ella). Los mas nuevos primero.
-  const { data: msgsData } = await supabase
+  let consulta = supabase
     .from("chat_messages")
     .select("id, room_id, user_id, content, author_name, created_at")
     .in("room_id", salas.map((s) => s.id))
-    .eq("is_deleted", false)
+    .eq("is_deleted", false);
+  // Los propios nunca cuentan como sin leer: no se traen (en el panel eran la
+  // mitad de los mensajes, en cada pantalla).
+  if (conLecturas) consulta = consulta.neq("user_id", userId);
+  const { data: msgsData } = await consulta
     .gt("created_at", conLecturas ? masViejo : "2000-01-01T00:00:00Z")
     .order("created_at", { ascending: false })
     .limit(1000);

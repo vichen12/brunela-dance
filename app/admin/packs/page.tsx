@@ -1,8 +1,12 @@
 import Link from "next/link";
-import { AlertTriangle, CreditCard, Euro, Home, ListChecks, Mail, PlayCircle, Plus, Rocket, ShoppingBag, Star, Zap } from "lucide-react";
+import { AlertTriangle, CreditCard, Euro, Home, ListChecks, Mail, PlayCircle, Plus, Rocket, Sparkles, ShoppingBag, Star, Zap } from "lucide-react";
 import { AbrirFicha } from "@/components/abrir-ficha";
 import { AdminAviso, AdminBoton, AdminCabecera, AdminCifras, AdminGuia, AdminNueva } from "@/components/admin-ui";
 import { requireAdmin } from "@/src/features/auth/guards";
+import { BotonAccion } from "@/components/boton-accion";
+import { ponerPackEnNovedadesAction } from "@/src/features/admin/novedades-actions";
+import { CLAVE_NOVEDADES, destacadaVigente, normalizarNovedades } from "@/src/features/studio/novedades-reglas";
+import { leerAjuste } from "@/src/lib/settings";
 import { BotonEnviar } from "@/components/boton-enviar";
 import { createSupabaseServerClient } from "@/src/lib/supabase/server";
 import { verificarPrecio, estadoDelCobro } from "@/src/lib/stripe/verificar-precio";
@@ -37,14 +41,9 @@ function Toggle({ id, campo, valor, activo, inactivo, icono }: {
   id: string; campo: string; valor: boolean; activo: string; inactivo: string; icono?: React.ReactNode;
 }) {
   return (
-    <form action={togglePackAction} style={{ display: "inline" }}>
-      <input type="hidden" name="id" value={id} />
-      <input type="hidden" name="campo" value={campo} />
-      <input type="hidden" name="valor" value={(!valor).toString()} />
-      <BotonEnviar pendingLabel="…" className={"pk-toggle" + (valor ? " es-on" : "")}>
-        {icono}{valor ? activo : inactivo}
-      </BotonEnviar>
-    </form>
+    <BotonAccion accion={togglePackAction} datos={{ id, campo, valor: String(!valor) }} pendingLabel="Guardando…" className={"pk-toggle" + (valor ? " es-on" : "")}>
+      {icono}{valor ? activo : inactivo}
+    </BotonAccion>
   );
 }
 
@@ -74,7 +73,7 @@ export default async function AdminPacksPage({
   const supabase = await createSupabaseServerClient();
 
   // Todo en paralelo: encadenarlas son cuatro viajes a Fráncfort en serie.
-  const [{ data: packsData }, { data: relaciones }, { data: videosData }, { data: comprasData }, planesRes] =
+  const [{ data: packsData }, { data: relaciones }, { data: videosData }, { data: comprasData }, planesRes, ofertasRes, novedadesCrudo] =
     await Promise.all([
       supabase
         .from("packs")
@@ -87,9 +86,11 @@ export default async function AdminPacksPage({
       // la migracion la columna no existe (42703) y, metida arriba, dejaria la
       // pantalla sin ningun pack. Asi, sin ella, el control avisa y listo.
       supabase.from("packs").select("id, planes_que_pueden_comprar"),
+      // La oferta, aparte y tolerante (20261026_3), por la misma razon.
+      supabase.from("packs").select("id, price_cents, oferta_precio_cents, oferta_hasta"),
+      leerAjuste<unknown>(CLAVE_NOVEDADES),
     ]);
-  // La oferta, aparte y tolerante (20261026_3), por la misma razon.
-  const ofertasRes = await supabase.from("packs").select("id, price_cents, oferta_precio_cents, oferta_hasta");
+  const novedades = normalizarNovedades(novedadesCrudo);
   const faltaMigracionOferta = !!ofertasRes.error && esFaltaDeColumnaOferta(ofertasRes.error);
   const ofertaDe = new Map(
     ((ofertasRes.data ?? []) as { id: string; price_cents: number; oferta_precio_cents: number | null; oferta_hasta: string | null }[])
@@ -310,7 +311,15 @@ export default async function AdminPacksPage({
                     <div className="pk-pie">
                       <EditarPack pack={p} elegibles={elegibles} />
                       <Toggle id={p.id} campo="is_published" valor={p.is_published} activo="A la venta" inactivo="Publicar" icono={<Rocket size={14} strokeWidth={2} aria-hidden="true" />} />
-                      <Toggle id={p.id} campo="show_on_landing" valor={p.show_on_landing} activo="En portada" inactivo="Mostrar en portada" icono={<Home size={14} strokeWidth={2} aria-hidden="true" />} />
+                      <Toggle id={p.id} campo="show_on_landing" valor={p.show_on_landing} activo="En la portada web" inactivo="Mostrar en la portada web" icono={<Home size={14} strokeWidth={2} aria-hidden="true" />} />
+                      {p.is_published && (() => {
+                        const puesto = destacadaVigente("pack-" + p.slug, novedades);
+                        return (
+                          <BotonAccion accion={ponerPackEnNovedadesAction} datos={{ clave: "pack-" + p.slug, poner: puesto ? "0" : "1" }} pendingLabel="Guardando…" className={"pk-toggle" + (puesto ? " es-on" : "")} title="Lo que ven tus alumnas al entrar">
+                            <Sparkles size={14} strokeWidth={2} aria-hidden="true" /> {puesto ? "En Novedades" : "Poner en Novedades"}
+                          </BotonAccion>
+                        );
+                      })()}
                     </div>
                     {p.is_published && (
                       <div className="pk-difundir">

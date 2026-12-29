@@ -44,6 +44,21 @@ function refrescarPacks() {
   revalidatePath("/dashboard");
 }
 
+/**
+ * Para las que contestan sin redirigir (BotonAccion): el boton se libera al
+ * confirmar el guardado y la pantalla se refresca por detras. Si se revalidara
+ * antes de contestar, la respuesta traeria la pantalla entera vuelta a armar y
+ * el boton seguiria en "Agregando…" todo ese rato (2026-12-29).
+ */
+type Resultado = { ok: boolean; mensaje?: string };
+function listo(mensaje?: string): Resultado {
+  after(refrescarPacks);
+  return { ok: true, mensaje };
+}
+function no(mensaje: string): Resultado {
+  return { ok: false, mensaje };
+}
+
 function texto(fd: FormData, campo: string): string {
   return ((fd.get(campo) as string) ?? "").trim();
 }
@@ -145,14 +160,14 @@ export async function updatePackAction(fd: FormData) {
  *    Stripe del modo activo, la alumna llega al checkout y recibe un error. Es
  *    la unica validacion que bloquea, y es porque el fallo lo sufre ella.
  */
-export async function togglePackAction(fd: FormData) {
+export async function togglePackAction(fd: FormData): Promise<Resultado> {
   await requireAdmin();
   const supabase = createSupabaseAdminClient();
 
   const id = texto(fd, "id");
   const campo = texto(fd, "campo"); // is_published | show_on_landing | is_featured
   if (!["is_published", "show_on_landing", "is_featured"].includes(campo)) {
-    fallar("Acción no reconocida.");
+    return no("Acción no reconocida.");
   }
   const valor = texto(fd, "valor") === "true";
 
@@ -169,7 +184,7 @@ export async function togglePackAction(fd: FormData) {
         is_published: boolean;
       }>();
 
-    if (!pack) fallar("Ese pack ya no existe.");
+    if (!pack) return no("Ese pack ya no existe.");
 
     const modoEsLive = /^(?:sk|rk)_live_/.test((process.env.STRIPE_SECRET_KEY ?? "").trim());
     const priceDelModo = modoEsLive ? pack.stripe_price_id_live : pack.stripe_price_id_test;
@@ -179,7 +194,7 @@ export async function togglePackAction(fd: FormData) {
     // ir a pegar un codigo; ahora se crea en el momento.
     if (!priceDelModo) {
       const cobro = await asegurarPrecioDePack(supabase, id);
-      if ("fallo" in cobro) fallar(`"${nombre}" no se publicó: ${cobro.fallo}`);
+      if ("fallo" in cobro) return no(`"${nombre}" no se publicó: ${cobro.fallo}`);
     }
 
     const { count } = await supabase
@@ -188,17 +203,29 @@ export async function togglePackAction(fd: FormData) {
       .eq("pack_id", id);
 
     if (!count) {
-      fallar(`"${nombre}" no tiene ninguna clase adentro. Agregale al menos una antes de publicarlo.`);
+      return no(`"${nombre}" no tiene ninguna clase adentro. Agregale al menos una antes de publicarlo.`);
     }
 
     if (campo === "show_on_landing" && !pack.is_published) {
-      fallar(`"${nombre}" está sin publicar: publicalo primero y después mostralo en la portada.`);
+      return no(`"${nombre}" está sin publicar: publicalo primero y después mostralo en la portada.`);
     }
   }
 
   const { error } = await supabase.from("packs").update({ [campo]: valor }).eq("id", id);
-  if (error) fallar(legible(error));
-  refrescarPacks();
+  if (error) return no(legible(error));
+
+  const DICE: Record<string, [string, string]> = {
+    is_published: [
+      "Ya está a la venta: lo ven tus alumnas en Packs. Para la web y para Novedades, usá los otros botones.",
+      "Ya no está a la venta. Quien lo compró conserva sus clases.",
+    ],
+    show_on_landing: [
+      "Listo: sale en la portada de bruneladance.com, la que ve quien no tiene cuenta. Adentro, a tus alumnas, se les muestra con «Poner en Novedades».",
+      "Listo: ya no sale en la portada de la web.",
+    ],
+    is_featured: ["Listo, quedó destacado.", "Listo, ya no está destacado."],
+  };
+  return listo(DICE[campo][valor ? 0 : 1]);
 }
 
 /**
@@ -294,24 +321,24 @@ export async function deletePackAction(fd: FormData) {
   refrescarPacks();
 }
 
-export async function addVideoToPackAction(fd: FormData) {
+export async function addVideoToPackAction(fd: FormData): Promise<Resultado> {
   await requireAdmin();
   const supabase = createSupabaseAdminClient();
 
   const packId = texto(fd, "packId");
   const videoId = texto(fd, "videoId");
-  if (!videoId) fallar("Elegí una clase para agregar.");
+  if (!videoId) return no("Elegí una clase para agregar.");
 
   const { error } = await supabase
     .from("pack_videos")
     .insert({ pack_id: packId, video_id: videoId, display_order: Number(texto(fd, "orden")) || 0 });
 
   // 23505 = ya estaba en el pack. No es un fallo: el estado deseado ya esta.
-  if (error && error.code !== "23505") fallar(legible(error));
-  refrescarPacks();
+  if (error && error.code !== "23505") return no(legible(error));
+  return listo();
 }
 
-export async function removeVideoFromPackAction(fd: FormData) {
+export async function removeVideoFromPackAction(fd: FormData): Promise<Resultado> {
   await requireAdmin();
   const supabase = createSupabaseAdminClient();
 
@@ -324,6 +351,6 @@ export async function removeVideoFromPackAction(fd: FormData) {
     .eq("pack_id", texto(fd, "packId"))
     .eq("video_id", texto(fd, "videoId"));
 
-  if (error) fallar(legible(error));
-  refrescarPacks();
+  if (error) return no(legible(error));
+  return listo();
 }
