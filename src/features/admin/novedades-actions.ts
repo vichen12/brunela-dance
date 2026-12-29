@@ -15,6 +15,8 @@ import { CLAVE_NOVEDADES, esClaveDeNovedad, normalizarNovedades, type AjusteNove
  * requireAdmin() va PRIMERO en cada una (trampa 4).
  */
 
+type Resultado = { ok: boolean; mensaje?: string };
+
 function volver(tipo: "success" | "error", mensaje: string): never {
   redirect(`/admin/novedades?${tipo}=${encodeURIComponent(mensaje)}` as never);
 }
@@ -90,7 +92,7 @@ export async function ponerNovedadAction(fd: FormData) {
 }
 
 /** El mismo cambio desde la tarjeta de un pack, sin salir de Packs (BotonAccion). */
-export async function ponerPackEnNovedadesAction(fd: FormData): Promise<{ ok: boolean; mensaje?: string }> {
+export async function ponerPackEnNovedadesAction(fd: FormData): Promise<Resultado> {
   const { user } = await requireAdmin();
   const clave = String(fd.get("clave") ?? "");
   if (!esClaveDeNovedad(clave) || !clave.startsWith("pack-")) return { ok: false, mensaje: "No se encontró ese pack." };
